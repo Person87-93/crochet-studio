@@ -374,11 +374,13 @@ function crochetPoint(x,y,z,type){
  return d.multiplyScalar(.69*wobble);
 }
 function crochetSurface(theta,phi,type,part){
- const dir=new THREE.Vector3(Math.sin(phi)*Math.cos(theta),Math.cos(phi),Math.sin(phi)*Math.sin(theta));
+ const dir=type==='wing'
+  ?new THREE.Vector3(Math.cos(phi),Math.sin(phi)*Math.cos(theta),Math.sin(phi)*Math.sin(theta))
+  :new THREE.Vector3(Math.sin(phi)*Math.cos(theta),Math.cos(phi),Math.sin(phi)*Math.sin(theta));
  const shaped=crochetPoint(dir.x,dir.y,dir.z,type);
  if(type==='wing'){
-  const radius=crochetProfileRadius(part,dir.x),base=Math.sqrt(Math.max(.001,1-dir.x*dir.x));
-  shaped.y*=radius;shaped.z*=radius/Math.max(.001,base);
+  const radius=crochetProfileRadius(part,dir.x);
+  shaped.y*=radius;shaped.z*=radius;
  }else{
   const radius=crochetProfileRadius(part,dir.y),base=Math.sqrt(Math.max(.001,1-dir.y*dir.y));
   shaped.x*=radius/Math.max(.001,base);shaped.z*=radius/Math.max(.001,base);
