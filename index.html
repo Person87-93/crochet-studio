@@ -322,7 +322,6 @@ function buildCrochetRows(type,color,group,selected,partId,part){
   const row=topology[rowIndex],phi=(rowIndex+1)*step;
   const basePhi=Math.max(.015,phi-step*.56),topPhi=Math.min(Math.PI-.015,phi+step*.12);
   const baseOffset=rowIndex%2?0:.5,topOffset=rowIndex%2?.5:0;
-  const currentRowColor=new THREE.Color(color).lerp(new THREE.Color('#ffffff'),.09);
   const rowGraph=[];
   row.stitches.forEach(stitch=>{
    const baseAngles=stitch.baseIndices.map(index=>2*Math.PI*(index+baseOffset)/row.baseCount);
@@ -330,27 +329,25 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    const topTheta=2*Math.PI*(stitch.topIndex+topOffset)/Math.max(1,row.stitchCount);
    const baseSpan=2*Math.PI/Math.max(1,row.baseCount);
    const firstBase=baseAngles[0]??topTheta,lastBase=baseAngles[baseAngles.length-1]??firstBase;
-   const startTheta=firstBase-baseSpan*.16;
-   const endTheta=lastBase+baseSpan*.16;
-   const height={sl:.42,sc:.72,hdc:.88,dc:1.02,ch:1.12,inc:.76,dec:.62}[stitch.stitch]??.72;
+   const startTheta=firstBase-baseSpan*.16,endTheta=lastBase+baseSpan*.16;
+   const loopHeight={sl:0,sc:.08,hdc:.22,dc:.38,ch:.32,inc:.08,dec:.04}[stitch.stitch]??.08;
    const tint=chartPalette.find(y=>y.id===stitch.color)?.hex||color;
-   const threadColor=new THREE.Color(tint).lerp(new THREE.Color('#ffffff'),.09);
+   const threadColor=new THREE.Color(tint).lerp(new THREE.Color('#ffffff'),.06);
    const midBase=(firstBase+lastBase)*.5;
-   const stemStart=midBase+(topTheta-midBase)*.58;
-   const stemEnd=midBase+(topTheta-midBase)*.76;
+   const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
    const points=[
-    pointAt(startTheta,basePhi,thickness*.34),
-    pointAt(stemStart-topSpan*.16,basePhi+(topPhi-basePhi)*.48,thickness*.48),
-    pointAt(topTheta-topSpan*.28,topPhi,thickness*.72+hookLift*.45),
-    pointAt(topTheta,topPhi-step*.095,thickness*height+hookLift),
-    pointAt(topTheta+topSpan*.28,topPhi,thickness*.72+hookLift*.45),
-    pointAt(stemEnd+topSpan*.12,basePhi+(topPhi-basePhi)*.48,thickness*.48),
-    pointAt(endTheta,basePhi,thickness*.34)
+    pointAt(startTheta,basePhi,thickness*1.02),
+    pointAt(stemStart-topSpan*.16,basePhi+(topPhi-basePhi)*.48,thickness*1.05),
+    pointAt(topTheta-topSpan*.28,topPhi,thickness*1.08+hookLift*.2),
+    pointAt(topTheta,topPhi-step*.095,thickness*(1.22+loopHeight)+hookLift*.45),
+    pointAt(topTheta+topSpan*.28,topPhi,thickness*1.08+hookLift*.2),
+    pointAt(stemEnd+topSpan*.12,basePhi+(topPhi-basePhi)*.48,thickness*1.05),
+    pointAt(endTheta,basePhi,thickness*1.02)
    ];
    if(yarnPath.length){
     const previous=yarnPath[yarnPath.length-1],next=points[0];
     const bridge=previous.clone().lerp(next,.5);
-    bridge.addScaledVector(bridge.clone().normalize(),thickness*.22);
+    bridge.addScaledVector(bridge.clone().normalize(),thickness*.12);
     yarnPath.push(bridge);pathColors.push(previousRowColor.clone().lerp(threadColor,.5));pathFixed.push(false);
    }
    points.forEach((point,index)=>{yarnPath.push(point);pathColors.push(threadColor.clone());pathFixed.push(index===0||index===6)});
@@ -362,21 +359,31 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  if(yarnPath.length>3){
   const physics=relaxCrochetYarnPath(yarnPath,pathFixed,thickness*2,(Number(part.stitchDensity)||36)/6);
   const curve=new THREE.CatmullRomCurve3(yarnPath,false,'centripetal',.08);
-  const radialSegments=6,tubularSegments=Math.max(160,yarnPath.length*5);
+  curve.arcLengthDivisions=Math.max(2000,yarnPath.length*12);
+  curve.updateArcLengths();
+  const totalLength=curve.getLength();
+  const radialSegments=8,tubularSegments=Math.max(240,Math.min(12000,Math.ceil(totalLength/Math.max(thickness*.55,.002))));
   const geometry=new THREE.TubeGeometry(curve,tubularSegments,thickness,radialSegments,false);
+  const cumulative=[0];
+  for(let i=1;i<yarnPath.length;i++)cumulative.push(cumulative[i-1]+yarnPath[i].distanceTo(yarnPath[i-1]));
   const colors=new Float32Array(geometry.attributes.position.count*3);
+  let colorIndex=0;
   for(let ring=0;ring<=tubularSegments;ring++){
-   const scaled=ring/tubularSegments*(pathColors.length-1),a=Math.min(pathColors.length-1,Math.floor(scaled)),b=Math.min(pathColors.length-1,a+1);
-   const tint=pathColors[a].clone().lerp(pathColors[b],scaled-a);
+   const distance=ring/tubularSegments*totalLength;
+   while(colorIndex<cumulative.length-2&&cumulative[colorIndex+1]<distance)colorIndex++;
+   const span=Math.max(1e-9,cumulative[colorIndex+1]-cumulative[colorIndex]);
+   const mix=Math.max(0,Math.min(1,(distance-cumulative[colorIndex])/span));
+   const tint=pathColors[colorIndex].clone().lerp(pathColors[colorIndex+1],mix);
    for(let side=0;side<=radialSegments;side++){
     const offset=(ring*(radialSegments+1)+side)*3;
     colors[offset]=tint.r;colors[offset+1]=tint.g;colors[offset+2]=tint.b;
    }
   }
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  const threadMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.1:0});
+  geometry.computeVertexNormals();
+  const threadMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.94,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.08:0});
   const yarn=new THREE.Mesh(geometry,threadMat);
-  yarn.userData.partId=partId;yarn.userData.continuousYarnPath=true;yarn.userData.chartDriven=!!linkedChart;yarn.userData.crochetTopology=graphRows;yarn.userData.physics=physics;yarn.renderOrder=1;group.add(yarn);
+  yarn.userData.partId=partId;yarn.userData.continuousYarnPath=true;yarn.userData.chartDriven=!!linkedChart;yarn.userData.crochetTopology=graphRows;yarn.userData.physics=physics;yarn.userData.rendering={tubeRadius:thickness,radialSegments,tubularSegments,totalLength};yarn.renderOrder=1;group.add(yarn);
  }
 }
 function buildGeometry(p){
