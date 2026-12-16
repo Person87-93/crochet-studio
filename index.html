@@ -419,10 +419,15 @@ function crochetRoundLayout(previousCount,targetCount,chartRow,roundIndex=0){
    for(let i=0;i<baseCount;i++){const extra=Math.floor((i+1)*count/baseCount+phase)-Math.floor(i*count/baseCount+phase);if(extra>0)operations[i]={stitch:'inc',extraCount:extra}};
   }else if(delta<0){
    const count=Math.min(-delta,Math.floor(baseCount/2)),phase=(Math.max(0,Math.floor(roundIndex))%baseCount)/baseCount;
+   let placed=0;
    for(let j=0;j<count;j++){
     let start=Math.floor((j+phase)*baseCount/count);
     while(start<baseCount-1&&(operations[start]||operations[start+1]))start++;
-    if(start<=baseCount-2)operations[start]={stitch:'dec'};
+    if(start<=baseCount-2){operations[start]={stitch:'dec'};placed++}
+   }
+   if(placed<count){
+    operations.fill(null);
+    for(let j=0;j<count;j++){const start=Math.floor(j*baseCount/count);if(start<=baseCount-2)operations[start]={stitch:'dec'}}
    }
   }
   mapped.forEach((cell,i)=>{if(cell){const shape=operations[i]?.stitch,extraCount=operations[i]?.extraCount;operations[i]={...cell,stitch:shape==='inc'||shape==='dec'?shape:cell.stitch,...(extraCount?{extraCount}:{})}}});
