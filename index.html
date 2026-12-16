@@ -192,10 +192,19 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  const density=Math.max(12,Math.min(60,Number(part.stitchDensity)||36));
  const thickness=Math.max(8,Math.min(32,Number(part.yarnThickness)||18))/1000;
  const rows=Math.max(10,Math.round(density*.62)),step=Math.PI/(rows+1);
- const threadColor=new THREE.Color(color).lerp(new THREE.Color('#ffffff'),.09);
- const threadMat=new THREE.MeshStandardMaterial({color:threadColor,roughness:1,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.1:0});
+ const linkedChart=savedCharts.find(c=>c.id===part.chartId);
+ const chartPalette=Array.isArray(linkedChart?.yarns)?linkedChart.yarns:yarns;
  for(let row=1;row<=rows;row++){
   const phi=row*step,ring=Math.max(.1,Math.sin(phi));
+  let rowColor=color;
+  if(linkedChart?.cells?.length){
+   const chartRow=linkedChart.cells[Math.min(linkedChart.cells.length-1,Math.floor((row-1)/rows*linkedChart.cells.length))]||[];
+   const counts={};chartRow.forEach(cell=>{if(cell?.color)counts[cell.color]=(counts[cell.color]||0)+1});
+   const dominant=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0]?.[0];
+   rowColor=chartPalette.find(y=>y.id===dominant)?.hex||color;
+  }
+  const threadColor=new THREE.Color(rowColor).lerp(new THREE.Color('#ffffff'),.09);
+  const threadMat=new THREE.MeshStandardMaterial({color:threadColor,roughness:1,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.1:0});
   const count=Math.max(type==='cone'?8:11,Math.round((type==='wing'?density*.78:density)*ring));
   const rowOffset=row%2?.5:0,points=[];
   const basePhi=phi+step*.36,topPhi=phi-step*.30;
