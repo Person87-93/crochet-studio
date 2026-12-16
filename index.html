@@ -476,27 +476,24 @@ function crochetPhysicalDimensions(part){
  return {radius,height,scaleX:radius/factors[0],scaleY:height/(2*factors[1]),scaleZ:radius/factors[2],stitchGauge,rowGauge};
 }
 function crochetPatternText(part){
- const topology=crochetRoundTopology(part);
+ const topology=crochetRoundTopology(part),chart=savedCharts.find(item=>item.id===part.chartId),palette=Array.isArray(chart?.yarns)?chart.yarns:yarns;
  const compress=items=>{
   const runs=[];
-  items.forEach(item=>{
-   const last=runs[runs.length-1];
-   if(last&&last.token===item)last.count++;
-   else runs.push({token:item,count:1});
-  });
+  items.forEach(item=>{const last=runs[runs.length-1];if(last&&last.token===item)last.count++;else runs.push({token:item,count:1})});
   return runs.map(run=>(run.count>1?run.count+' ':'')+run.token).join(', ');
  };
  const describe=row=>{
   const operations=[];
   for(let i=0;i<row.stitches.length;i++){
-   const stitch=row.stitches[i],kind=stitch.stitch;
+   const stitch=row.stitches[i],kind=stitch.stitch,color=palette.find(y=>y.id===stitch.color)?.name,suffix=color?' ['+color+']':'';
    if(kind==='inc'){
     const base=stitch.baseIndices?.[0],group=[];
     while(i<row.stitches.length&&row.stitches[i].stitch==='inc'&&row.stitches[i].baseIndices?.[0]===base)group.push(row.stitches[i++]);
     i--;
-    operations.push(group.length===2?'inc':group.length+' sts in 1 st');
-   }else if(kind==='dec')operations.push('dec (uses 2 base sts)');
-   else operations.push(kind);
+    const groupColor=palette.find(y=>y.id===group[0]?.color)?.name,groupSuffix=groupColor?' ['+groupColor+']':'';
+    operations.push((group.length===2?'inc':group.length+' sts in 1 st')+groupSuffix);
+   }else if(kind==='dec')operations.push('dec (uses 2 base sts)'+suffix);
+   else operations.push((kind||'sc')+suffix);
   }
   if(!operations.length)return 'no stitches';
   for(let size=1;size<=Math.floor(operations.length/2);size++){
@@ -505,7 +502,7 @@ function crochetPatternText(part){
    for(let i=size;i<operations.length;i++)if(operations[i]!==operations[i%size]){repeats=false;break}
    if(repeats){
     const unit=operations.slice(0,size);
-    return unit.length===1?(unit[0]==='sc'?operations.length+' sc':operations.length+' × '+unit[0]):'('+compress(unit)+') × '+(operations.length/size);
+    return unit.length===1?(unit[0].startsWith('sc')?operations.length+' '+unit[0]:operations.length+' × '+unit[0]):'('+compress(unit)+') × '+(operations.length/size);
    }
   }
   return compress(operations);
