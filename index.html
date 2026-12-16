@@ -175,35 +175,57 @@ $('newchart').onclick=()=>{editingSavedChartId='';$('chartname').value='';$('cha
 $('savechart').onclick=()=>{const p=projects.find(x=>x.id===chartProjectId),c=p?.components.find(x=>x.id===chartComponentId),existing=savedCharts.find(x=>x.id===editingSavedChartId),name=$('chartname').value.trim()||existing?.name||c?.name||'Untitled chart';const record={id:existing?.id||'chart-'+Date.now(),name,projectId:chartProjectId,componentId:chartComponentId,rows:chart.rows,cols:chart.cols,cells:JSON.parse(JSON.stringify(chart.cells)),yarns:JSON.parse(JSON.stringify(yarns)),createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now()};if(existing)Object.assign(existing,record);else{savedCharts.unshift(record);editingSavedChartId=record.id}saveChartLibrary();$('chartname').value=name;$('chartfeedback').textContent=existing?'chart updated':'chart saved';renderPatternLibrary();renderPartChartLink();if(activeModel.parts.some(part=>part.chartId===record.id)){crochetRoundCache.delete(activeModel.parts.find(part=>part.chartId===record.id).id);crochetTopologyCache.delete(activeModel.parts.find(part=>part.chartId===record.id).id);renderCrochetRounds();render3D()}}
 function loadSavedChart(id){const item=savedCharts.find(x=>x.id===id);if(!item)return;editingSavedChartId=item.id;$('chartname').value=item.name;chart={rows:item.rows,cols:item.cols,cells:JSON.parse(JSON.stringify(item.cells))};chartProjectId=item.projectId||'';chartComponentId=item.componentId||'';saveChart();syncChartLinks();renderChart();go('designer2d')}
 function chartRowAudit(row,baseCount){
- const valid=['sc','hdc','dc','sl','ch','inc','dec'],count=Math.max(1,Math.round(baseCount||1)),source=Array.isArray(row)?row:[];
+ const valid=['sc','hdc','dc','sl','ch','inc','dec'],count=Math.max(1,Math.min(240,Math.round(baseCount||1))),source=Array.isArray(row)?row:[];
  let mapped=0,ignored=0,placed=0;
  for(let i=0;i<count;i++){
   const from=Math.floor(i*source.length/count),to=Math.max(from+1,Math.floor((i+1)*source.length/count));
   const cells=source.slice(from,to).filter(cell=>cell&&valid.includes(cell.stitch));
   placed+=cells.length;
-  if(cells.length){
-   mapped++;
-   const chosen=cells.find(cell=>cell.stitch==='inc'||cell.stitch==='dec')||cells[0];
-   ignored+=cells.length-(chosen?1:0);
-  }
+  if(cells.length){mapped++;ignored+=cells.length-1}
  }
  const layout=crochetRoundLayout(count,count,source);
- return {baseCount:count,placed,mapped,ignored,output:layout.stitchCount,increases:layout.increases,decreases:layout.decreases};
+ return {baseCount:count,placed,mapped,ignored,output:layout.stitchCount,increases:layout.increases,decreases:layout.decreases,stitches:layout.stitches};
 }
 function chartAudit(item,initialCount=6){
  let previous=Math.max(1,Math.min(240,Math.round(initialCount||6)));
  return (Array.isArray(item?.cells)?item.cells:[]).map((row,index)=>{
-  const audit=chartRowAudit(row,previous);
-  const result={...audit,round:index+1};
+  const audit=chartRowAudit(row,previous),result={...audit,round:index+1};
   previous=audit.output;
   return result;
  });
 }
+function chartPatternLine(audit,palette){
+ const names=palette||yarns,operations=[];
+ for(let i=0;i<audit.stitches.length;i++){
+  const stitch=audit.stitches[i],kind=stitch.stitch,color=names.find(y=>y.id===stitch.color)?.name;
+  const suffix=color?' ['+color+']':'';
+  if(kind==='inc'){
+   const base=stitch.baseIndices?.[0],group=[];
+   while(i<audit.stitches.length&&audit.stitches[i].stitch==='inc'&&audit.stitches[i].baseIndices?.[0]===base)group.push(audit.stitches[i++]);
+   i--;
+   operations.push((group.length===2?'inc':group.length+' sts in 1 st')+suffix);
+  }else if(kind==='dec')operations.push('dec (uses 2 base sts)'+suffix);
+  else operations.push((kind||'sc')+suffix);
+ }
+ if(!operations.length)return 'no stitches';
+ const compress=items=>{
+  const runs=[];
+  items.forEach(item=>{const last=runs[runs.length-1];if(last&&last.token===item)last.count++;else runs.push({token:item,count:1})});
+  return runs.map(run=>(run.count>1?run.count+' ':'')+run.token).join(', ');
+ };
+ for(let size=1;size<=Math.floor(operations.length/2);size++){
+  if(operations.length%size)continue;
+  let repeats=true;
+  for(let i=size;i<operations.length;i++)if(operations[i]!==operations[i%size]){repeats=false;break}
+  if(repeats)return '('+compress(operations.slice(0,size))+') × '+(operations.length/size);
+ }
+ return compress(operations);
+}
 function chartAuditPanel(item,startCount,inputId){
- const start=Math.max(1,Math.min(240,Math.round(Number(startCount)||6))),audits=chartAudit(item,start);
- const rows=audits.map(row=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line)"><span>round '+row.round+' · '+row.baseCount+' in</span><strong>'+row.output+' out</strong><span>'+row.increases+' inc · '+row.decreases+' dec'+(row.ignored?' · '+row.ignored+' unused':'')+'</span></div>').join('');
+ const start=Math.max(1,Math.min(240,Math.round(Number(startCount)||6))),audits=chartAudit(item,start),palette=Array.isArray(item?.yarns)?item.yarns:yarns;
+ const rows=audits.map(row=>'<div style="padding:6px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>round '+row.round+' · '+row.baseCount+' in</span><strong>'+row.output+' out</strong><span>'+row.increases+' inc · '+row.decreases+' dec'+(row.ignored?' · '+row.ignored+' unused':'')+'</span></div><small style="display:block;margin-top:4px;color:var(--muted)">'+esc(chartPatternLine(row,palette))+'</small></div>').join('');
  const ignored=audits.reduce((n,row)=>n+row.ignored,0);
- return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>3d stitch mapping preview</strong><label style="display:flex;align-items:center;gap:6px">starting stitches <input type="number" min="1" max="240" step="1" value="'+start+'" data-audit-start="'+esc(inputId)+'" style="width:76px"></label></div><div style="margin-top:8px">'+(rows||'no chart rows')+'</div><small style="display:block;margin-top:8px">'+ignored+' chart symbols are not used by the current 3d mapping. this is a preview, not a verified physical crochet pattern.</small>';
+ return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong>3d stitch mapping preview</strong><label style="display:flex;align-items:center;gap:6px">starting stitches <input type="number" min="1" max="240" step="1" value="'+start+'" data-audit-start="'+esc(inputId)+'" style="width:76px"></label></div><div style="margin-top:8px">'+(rows||'no chart rows')+'</div><small style="display:block;margin-top:8px">'+ignored+' chart symbols are not used by the current 3d mapping. unmarked positions become single crochet. this is a preview, not a verified physical crochet pattern.</small>';
 }
 function bindChartAudit(host,item,inputId,refresh){
  const input=host.querySelector('[data-audit-start="'+inputId+'"]');
@@ -214,42 +236,9 @@ function bindChartAudit(host,item,inputId,refresh){
   refresh(value);
  });
 }
-function patternRows(item){
- const palette=Array.isArray(item.yarns)?item.yarns:yarns;
- const abbreviations={sc:'sc',hdc:'hdc',dc:'dc',sl:'sl st',inc:'inc',dec:'dec',ch:'ch'};
- const compress=tokens=>{
-  const runs=[];
-  tokens.forEach(token=>{
-   const last=runs[runs.length-1];
-   if(last&&last.token===token)last.count++;
-   else runs.push({token,count:1});
-  });
-  return runs.map(run=>(run.count>1?run.count+' ':'')+run.token).join(', ');
- };
- const format=tokens=>{
-  if(!tokens.length)return 'no stitches placed';
-  for(let size=1;size<=Math.floor(tokens.length/2);size++){
-   if(tokens.length%size)continue;
-   let repeats=true;
-   for(let i=size;i<tokens.length;i++)if(tokens[i]!==tokens[i%size]){repeats=false;break}
-   if(repeats){
-    const unit=tokens.slice(0,size),body=compress(unit);
-    return '('+body+') × '+(tokens.length/size);
-   }
-  }
-  return compress(tokens);
- };
- const audits=chartAudit(item,6);
- return item.cells.map((row,i)=>{
-  const tokens=[];
-  row.forEach(cell=>{
-   if(!cell)return;
-   const color=palette.find(y=>y.id===cell.color)?.name||'saved color';
-   tokens.push((abbreviations[cell.stitch]||cell.stitch)+' ['+color+']');
-  });
-  const audit=audits[i],mapping=audit.ignored?' · '+audit.ignored+' chart symbol'+(audit.ignored===1?'':'s')+' not used by 3d mapping':' · all placed symbols mapped';
-  return 'row '+(i+1)+': '+format(tokens)+'\n3d preview (6 starting sts): '+audit.output+' output sts'+mapping;
- }).join('\n');
+function patternRows(item,startCount=6){
+ const audits=chartAudit(item,startCount);
+ return audits.map(row=>'row '+row.round+' ('+row.baseCount+' in → '+row.output+' out): '+chartPatternLine(row,Array.isArray(item.yarns)?item.yarns:yarns)+(row.ignored?' · '+row.ignored+' symbol'+(row.ignored===1?'':'s')+' unused':'')).join('\n');
 }
 function renderPatternLibrary(){const host=$('patternlibrary');if(!host)return;host.innerHTML=savedCharts.length?savedCharts.map(item=>{const p=projects.find(x=>x.id===item.projectId),c=p?.components.find(x=>x.id===item.componentId),count=item.cells.flat().filter(Boolean).length,rowCounts=item.cells.map(row=>row.filter(Boolean).length),empty=item.cells.reduce((n,row)=>n+row.filter(cell=>!cell).length,0),audits=chartAudit(item,6),ignored=audits.reduce((n,row)=>n+row.ignored,0),mappingNote=ignored?'<br><span style="color:#e0b39a">'+ignored+' chart symbols are not used in the 3d preview when starting from 6 stitches.</span>':'<br>all placed symbols map to a 3d stitch position in the 6-stitch preview.';return '<article class="panel" style="padding:16px"><div class="cardtop"><h3>'+esc(item.name)+'</h3><span class="pill">'+count+' stitches</span></div><p style="margin:9px 0 12px">'+esc(p?.name||'Unassigned')+(c?' · '+esc(c.name):'')+' · '+item.rows+' rows × '+item.cols+'</p><div class="notice" style="margin-bottom:8px">row chart cells: '+rowCounts.map((n,i)=>(i+1)+': '+n).join(' · ')+'<br>empty cells: '+empty+' · saved palette: '+(item.yarns?.length||yarns.length)+' colors'+mappingNote+'</div><div class="notice" data-chart-audit="'+esc(item.id)+'" style="margin-bottom:8px">'+chartAuditPanel(item,6,item.id)+'</div><div class="notice" style="white-space:pre-line;max-height:160px;overflow:auto">'+esc(patternRows(item))+'</div><div class="actions" style="margin-top:12px"><button class="btn primary" data-loadchart="'+esc(item.id)+'">Open chart</button><button class="btn" data-renamechart="'+esc(item.id)+'">Rename</button><button class="btn" data-duplicatechart="'+esc(item.id)+'">Duplicate</button><button class="btn" data-exportpattern="'+esc(item.id)+'">Export text</button><button class="btn danger" data-deletechart="'+esc(item.id)+'">Delete</button></div></article>'}).join(''):'<div class="panel empty" style="grid-column:1/-1"><div class="symbol">▤</div><h2>No saved charts yet</h2><p>create a chart in the 2D designer and use “save chart” to add it here.</p><button class="btn primary" data-open2d>Open 2D designer</button></div>';host.querySelectorAll('[data-chart-audit]').forEach(panel=>{const item=savedCharts.find(x=>x.id===panel.dataset.chartAudit);if(!item)return;const refresh=value=>{panel.innerHTML=chartAuditPanel(item,value,item.id);bindChartAudit(panel,item,item.id,refresh)};bindChartAudit(panel,item,item.id,refresh)});host.querySelectorAll('[data-loadchart]').forEach(b=>b.onclick=()=>loadSavedChart(b.dataset.loadchart));host.querySelectorAll('[data-renamechart]').forEach(b=>b.onclick=()=>{const item=savedCharts.find(x=>x.id===b.dataset.renamechart);if(!item)return;const name=prompt('rename this chart:',item.name);if(!name?.trim())return;item.name=name.trim();saveChartLibrary();renderPatternLibrary()});host.querySelectorAll('[data-duplicatechart]').forEach(b=>b.onclick=()=>{const item=savedCharts.find(x=>x.id===b.dataset.duplicatechart);if(!item)return;const copy=JSON.parse(JSON.stringify(item));copy.id='chart-'+Date.now();copy.name=item.name+' copy';copy.createdAt=Date.now();savedCharts.unshift(copy);saveChartLibrary();renderPatternLibrary()});host.querySelectorAll('[data-deletechart]').forEach(b=>b.onclick=()=>{if(!confirm('delete this saved chart? linked 3d parts will become unassigned.'))return;const id=b.dataset.deletechart;savedCharts=savedCharts.filter(x=>x.id!==id);Object.values(models).forEach(m=>(m.parts||[]).forEach(part=>{if(part.chartId===id)part.chartId=''}));if(activeModel.parts)activeModel.parts.forEach(part=>{if(part.chartId===id)part.chartId=''});localStorage.setItem('crochetStudio3DModels',JSON.stringify(models));persistModels();saveChartLibrary();renderPatternLibrary();renderPartChartLink();crochetRoundCache.clear();crochetTopologyCache.clear();renderCrochetRounds();render3D()});host.querySelectorAll('[data-exportpattern]').forEach(b=>b.onclick=()=>{const item=savedCharts.find(x=>x.id===b.dataset.exportpattern);if(!item)return;const blob=new Blob([item.name+'\n'+item.rows+' rows × '+item.cols+' stitches\n\n'+patternRows(item)+'\n\nDraft generated from a visual chart. Verify all instructions before use.'],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=item.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-draft.txt';a.click();URL.revokeObjectURL(url)});host.querySelectorAll('[data-open2d]').forEach(b=>b.onclick=()=>go('designer2d'))}
 $('refreshpatterns').onclick=renderPatternLibrary;
