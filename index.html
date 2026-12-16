@@ -475,7 +475,8 @@ function crochetProfileRadius(part,coordinate){
  const angle=Math.acos(Math.max(-1,Math.min(1,Number(coordinate)||0)));
  const firstCenter=Math.PI/(2*rounds.length),span=Math.max(0,Math.PI-2*firstCenter);
  const t=span>1e-9?Math.max(0,Math.min(rounds.length-1,(angle-firstCenter)/span*(rounds.length-1))):0;
- const a=Math.floor(t),b=Math.min(rounds.length-1,a+1),mix=t-a;
+ const a=Math.floor(t),b=Math.min(rounds.length-1,a+1),raw=t-a;
+ const mix=raw*raw*(3-2*raw);
  const count=rounds[a].stitches*(1-mix)+rounds[b].stitches*mix;
  return count/max;
 }
@@ -676,7 +677,8 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    }
    points.forEach((point,index)=>{yarnPath.push(point);pathColors.push(threadColor.clone());pathFixed.push(index===0||index===6)});
    previousRowColor=threadColor.clone();
-   rowGraph.push({baseIndices:stitch.baseIndices.slice(),baseNodeIds:stitch.baseIndices.map(index=>(rowIndex===0?'foundation':'r'+rowIndex)+':top:'+index),stemNodeIds:['r'+(rowIndex+1)+':s'+stitch.topIndex+':stem-in','r'+(rowIndex+1)+':s'+stitch.topIndex+':stem-out'],topNodeId:'r'+(rowIndex+1)+':top:'+stitch.topIndex,topIndex:stitch.topIndex,stitch:stitch.stitch,branch:stitch.branch??null});
+   const baseNodeIds=stitch.baseIndices.map(index=>(rowIndex===0?'foundation':'r'+rowIndex)+':top:'+index),stemNodeIds=['r'+(rowIndex+1)+':s'+stitch.topIndex+':stem-in','r'+(rowIndex+1)+':s'+stitch.topIndex+':stem-out'],topNodeId='r'+(rowIndex+1)+':top:'+stitch.topIndex;
+   rowGraph.push({baseIndices:stitch.baseIndices.slice(),baseNodeIds,stemNodeIds,topNodeId,topIndex:stitch.topIndex,stitch:stitch.stitch,branch:stitch.branch??null,color:stitch.color||null,edges:[...baseNodeIds.map((from,index)=>({from,to:stemNodeIds[0],role:stitch.stitch==='dec'?'decrease-input':'base-input',baseIndex:stitch.baseIndices[index]})),{from:stemNodeIds[0],to:topNodeId,role:'stitch-rise'},{from:topNodeId,to:stemNodeIds[1],role:'stitch-loop'},{from:stemNodeIds[1],to:baseNodeIds[baseNodeIds.length-1],role:'stitch-return'}]});
   });
   graphRows.push({round:row.round,baseCount:row.baseCount,stitchCount:row.stitchCount,stitches:rowGraph});
  }
@@ -707,7 +709,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
   geometry.computeVertexNormals();
   const threadMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.94,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.08:0});
   const yarn=new THREE.Mesh(geometry,threadMat);
-  yarn.userData.partId=partId;yarn.userData.continuousYarnPath=true;yarn.userData.chartDriven=!!linkedChart;yarn.userData.crochetTopology=graphRows;yarn.userData.physics=physics;yarn.userData.rendering={tubeRadius:thickness,radialSegments,tubularSegments,totalLength};yarn.renderOrder=1;group.add(yarn);
+  yarn.userData.partId=partId;yarn.userData.continuousYarnPath=true;yarn.userData.chartDriven=!!linkedChart;yarn.userData.crochetTopology=graphRows;yarn.userData.stitchGraph={nodes:graphRows.flatMap(row=>row.stitches.flatMap(stitch=>[...stitch.baseNodeIds,...stitch.stemNodeIds,stitch.topNodeId])),edges:graphRows.flatMap(row=>row.stitches.flatMap(stitch=>stitch.edges)),rounds:graphRows.length};yarn.userData.physics=physics;yarn.userData.rendering={tubeRadius:thickness,radialSegments,tubularSegments,totalLength};yarn.renderOrder=1;group.add(yarn);
  }
 }
 function buildGeometry(p){
