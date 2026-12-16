@@ -134,20 +134,40 @@ function crochetPoint(x,y,z,type){
 }
 function crochetSurface(theta,phi,type,part){
  const dir=new THREE.Vector3(Math.sin(phi)*Math.cos(theta),Math.cos(phi),Math.sin(phi)*Math.sin(theta));
- const shaped=crochetPoint(dir.x,dir.y,dir.z,type),radius=crochetProfileRadius(part,dir.y),base=Math.sqrt(Math.max(.001,1-dir.y*dir.y));
- shaped.x*=radius/Math.max(.001,base);shaped.z*=radius/Math.max(.001,base);return shaped;
+ const shaped=crochetPoint(dir.x,dir.y,dir.z,type);
+ if(type==='wing'){
+  const radius=crochetProfileRadius(part,dir.x),base=Math.sqrt(Math.max(.001,1-dir.x*dir.x));
+  shaped.y*=radius;shaped.z*=radius/Math.max(.001,base);
+ }else{
+  const radius=crochetProfileRadius(part,dir.y),base=Math.sqrt(Math.max(.001,1-dir.y*dir.y));
+  shaped.x*=radius/Math.max(.001,base);shaped.z*=radius/Math.max(.001,base);
+ }
+ return shaped;
 }
 function defaultCrochetRounds(type){
  const sets={sphere:[6,12,18,24,30,36,36,36,30,24,18,12,6],capsule:[6,12,18,24,30,36,36,36,36,36,36,36,36],cone:[6,12,18,24,30,36,30,24,18,12,6],wing:[6,12,18,24,30,36,36,30,24,18,12],cylinder:[36,36,36,36,36,36,36,36],tentacle:[18,18,18,18,18,18,18,18,18,18],torus:[24,24,24,24,24,24,24,24]};
  return (sets[type]||sets.sphere).map((stitches,i)=>({round:i+1,stitches,operation:'manual'}));
 }
 function ensureCrochetRounds(part){if(!Array.isArray(part.rounds)||part.rounds.length<2)part.rounds=defaultCrochetRounds(part.type);part.rounds=part.rounds.slice(0,80).map((r,i)=>({round:i+1,stitches:Math.max(1,Math.min(240,Number(r.stitches)||6)),operation:['manual','even','increase','decrease'].includes(r.operation)?r.operation:'manual'}));return part.rounds}
-function crochetProfileRadius(part,y){
- const rounds=ensureCrochetRounds(part),max=Math.max(1,...rounds.map(r=>r.stitches)),t=(1-Math.max(-1,Math.min(1,y)))*.5*(rounds.length-1),a=Math.floor(t),b=Math.min(rounds.length-1,a+1),mix=t-a;
+function crochetProfileRadius(part,coordinate){
+ const rounds=ensureCrochetRounds(part),max=Math.max(1,...rounds.map(r=>r.stitches)),t=(1-Math.max(-1,Math.min(1,coordinate)))*.5*(rounds.length-1),a=Math.floor(t),b=Math.min(rounds.length-1,a+1),mix=t-a;
  const count=rounds[a].stitches*(1-mix)+rounds[b].stitches*mix;
  return Math.sqrt(count/max);
 }
-function crochetPatternText(part){return ensureCrochetRounds(part).map(r=>'R'+r.round+': '+r.stitches+' sc'+(r.operation==='increase'?' (increase)':r.operation==='decrease'?' (decrease)':r.operation==='even'?' (even)':'')).join(String.fromCharCode(10))}
+function crochetPatternText(part){
+ const rounds=ensureCrochetRounds(part);
+ return rounds.map((r,i)=>{
+  const previous=i?rounds[i-1].stitches:null,delta=previous===null?null:r.stitches-previous;
+  let change='starting round';
+  if(delta===0)change='work '+r.stitches+' sc evenly';
+  else if(delta>0)change='increase by '+delta+' stitches across the round';
+  else if(delta<0)change='decrease by '+Math.abs(delta)+' stitches across the round';
+  if(r.operation==='increase'&&delta!==null&&delta<=0)change+=' [check: marked increase, but stitch count did not rise]';
+  if(r.operation==='decrease'&&delta!==null&&delta>=0)change+=' [check: marked decrease, but stitch count did not fall]';
+  if(r.operation==='even'&&delta!==null&&delta!==0)change+=' [check: marked even, but stitch count changed]';
+  return 'R'+r.round+': '+r.stitches+' sc  |  '+change;
+ }).join(String.fromCharCode(10));
+}
 function renderCrochetRounds(){
  const p=activeModel.parts[selectedPart],host=$('roundeditor'),preview=$('roundpattern');if(!host||!preview)return;
  if(!p){host.innerHTML='<div class="muted" style="font-size:11px">select a part to edit its construction.</div>';preview.textContent='';return}
@@ -194,7 +214,7 @@ function buildGeometry(p){
  }else{
   g=new THREE.SphereGeometry(1,64,48);
   const pos=g.attributes.position;
-  for(let i=0;i<pos.count;i++){const rawY=pos.getY(i),v=crochetPoint(pos.getX(i),rawY,pos.getZ(i),p.type),profile=crochetProfileRadius(p,rawY),base=Math.sqrt(Math.max(.001,1-rawY*rawY));v.x*=profile/Math.max(.001,base);v.z*=profile/Math.max(.001,base);pos.setXYZ(i,v.x,v.y,v.z)}
+  for(let i=0;i<pos.count;i++){const rawX=pos.getX(i),rawY=pos.getY(i),rawZ=pos.getZ(i),v=crochetPoint(rawX,rawY,rawZ,p.type);if(p.type==='wing'){const profile=crochetProfileRadius(p,rawX);v.y*=profile;v.z*=profile}else{const profile=crochetProfileRadius(p,rawY),base=Math.sqrt(Math.max(.001,1-rawY*rawY));v.x*=profile/Math.max(.001,base);v.z*=profile/Math.max(.001,base)}pos.setXYZ(i,v.x,v.y,v.z)}
   g.computeVertexNormals();
  }
  const baseColor=new THREE.Color(p.color).lerp(new THREE.Color('#000000'),.13);
