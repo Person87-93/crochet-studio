@@ -463,7 +463,10 @@ function chartConstructionRounds(part){
  crochetRoundCache.set(part.id,result);return result;
 }
 function crochetProfileRadius(part,coordinate){
- const rounds=chartConstructionRounds(part),max=Math.max(1,...rounds.map(r=>r.stitches)),t=(1-Math.max(-1,Math.min(1,coordinate)))*.5*(rounds.length-1),a=Math.floor(t),b=Math.min(rounds.length-1,a+1),mix=t-a;
+ const rounds=chartConstructionRounds(part),max=Math.max(1,...rounds.map(r=>r.stitches));
+ const angle=Math.acos(Math.max(-1,Math.min(1,Number(coordinate)||0)));
+ const t=Math.max(0,Math.min(rounds.length-1,angle/Math.PI*(rounds.length-1)));
+ const a=Math.floor(t),b=Math.min(rounds.length-1,a+1),mix=t-a;
  const count=rounds[a].stitches*(1-mix)+rounds[b].stitches*mix;
  return count/max;
 }
@@ -619,16 +622,19 @@ function buildCrochetRows(type,color,group,selected,partId,part){
   const baseOffset=rowIndex%2?0:.5,topOffset=rowIndex%2?.5:0;
   const rowGraph=[];
   row.stitches.forEach(stitch=>{
-   const baseAngles=stitch.baseIndices.map(index=>2*Math.PI*(index+baseOffset)/row.baseCount);
+   const unwrapNear=(angle,reference)=>reference+Math.atan2(Math.sin(angle-reference),Math.cos(angle-reference));
+   const rawBaseAngles=stitch.baseIndices.map(index=>2*Math.PI*(index+baseOffset)/row.baseCount);
+   const firstRaw=rawBaseAngles[0]??2*Math.PI*(stitch.topIndex+topOffset)/Math.max(1,row.stitchCount);
+   const baseAngles=rawBaseAngles.map(angle=>unwrapNear(angle,firstRaw));
    const topSpan=2*Math.PI/Math.max(1,row.stitchCount);
-   const topTheta=2*Math.PI*(stitch.topIndex+topOffset)/Math.max(1,row.stitchCount);
+   const rawTopTheta=2*Math.PI*(stitch.topIndex+topOffset)/Math.max(1,row.stitchCount);
    const baseSpan=2*Math.PI/Math.max(1,row.baseCount);
-   const firstBase=baseAngles[0]??topTheta,lastBase=baseAngles[baseAngles.length-1]??firstBase;
+   const firstBase=baseAngles[0]??rawTopTheta,lastBase=baseAngles[baseAngles.length-1]??firstBase;
+   const midBase=(firstBase+lastBase)*.5,topTheta=unwrapNear(rawTopTheta,midBase);
    const startTheta=firstBase-baseSpan*.16,endTheta=lastBase+baseSpan*.16;
    const loopHeight={sl:.12,sc:.72,hdc:1.12,dc:1.62,ch:1.3,inc:.72,dec:.42}[stitch.stitch]??.72;
    const tint=chartPalette.find(y=>y.id===stitch.color)?.hex||color;
    const threadColor=new THREE.Color(tint).lerp(new THREE.Color('#ffffff'),.06);
-   const midBase=(firstBase+lastBase)*.5;
    const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
    const points=[
     pointAt(startTheta,basePhi,thickness*1.02),
