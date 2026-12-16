@@ -176,9 +176,11 @@ function crochetRoundLayout(previousCount,targetCount,chartRow){
    const count=Math.min(delta,baseCount);
    for(let i=0;i<baseCount;i++)if(Math.floor((i+1)*count/baseCount)>Math.floor(i*count/baseCount))operations[i]={stitch:'inc'};
   }else if(delta<0){
-   const count=Math.min(-delta,Math.floor(baseCount/2)),denom=Math.max(1,baseCount-1);
-   for(let i=0;i<baseCount-1;i++){
-    if(Math.floor((i+1)*count/denom)>Math.floor(i*count/denom)&&!operations[i]&&!operations[i+1])operations[i]={stitch:'dec'};
+   const count=Math.min(-delta,Math.floor(baseCount/2));
+   for(let j=0;j<count;j++){
+    let start=Math.floor(j*baseCount/count);
+    while(start<baseCount-1&&(operations[start]||operations[start+1]))start++;
+    if(start<=baseCount-2)operations[start]={stitch:'dec'};
    }
   }
   mapped.forEach((cell,i)=>{if(cell){const shape=operations[i]?.stitch;operations[i]={...cell,stitch:shape==='inc'||shape==='dec'?shape:cell.stitch}}});
