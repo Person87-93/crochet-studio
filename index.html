@@ -32,6 +32,15 @@
 
 /* Independent draggable orientation cube with clickable faces, edges and corners */
 #designer3d #viewCube{position:absolute;z-index:3;top:14px;right:14px;width:132px;height:132px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;user-select:none;pointer-events:auto}
+#designer3d .view-cube-position-gizmo{position:absolute;left:-38px;top:43px;width:34px;height:82px;display:grid;grid-template-columns:repeat(3,11px);grid-template-rows:repeat(3,27px);gap:0;z-index:5;touch-action:none;user-select:none}
+#designer3d .view-cube-position-gizmo button{border:1px solid #9aa99588;background:#26332bdc;color:#eef3e8;font:700 14px/1 system-ui;display:flex;align-items:center;justify-content:center;padding:0;cursor:grab;touch-action:none;box-shadow:0 1px 4px #0005}
+#designer3d .view-cube-position-gizmo button:hover{background:#52664d;color:#fff}
+#designer3d .view-cube-position-gizmo button:active{cursor:grabbing;background:#71866a}
+#designer3d .cube-pos-up{grid-column:2;grid-row:1;border-radius:5px 5px 0 0!important}
+#designer3d .cube-pos-left{grid-column:1;grid-row:2;border-radius:5px 0 0 5px!important}
+#designer3d .cube-pos-center{grid-column:2;grid-row:2;background:#b9c9ad!important;color:#243025!important;font-size:12px!important}
+#designer3d .cube-pos-right{grid-column:3;grid-row:2;border-radius:0 5px 5px 0!important}
+#designer3d .cube-pos-down{grid-column:2;grid-row:3;border-radius:0 0 5px 5px!important}
 #designer3d .view-cube-caption{display:none}
 #designer3d #viewCube svg{width:116px;height:116px;overflow:visible;cursor:grab;touch-action:none}#designer3d #viewCube svg:active{cursor:grabbing}
 #designer3d .cube-face{cursor:pointer;filter:drop-shadow(0 1px 1px #0005);transition:fill-opacity .12s,filter .12s}
@@ -41,7 +50,7 @@
 #designer3d .cube-corner-hit:hover{fill-opacity:.24;stroke:#f2e5c8;stroke-width:1.4}
 #designer3d .cube-corner-dot{fill:#f1e5c9;stroke:#29352b;stroke-width:1}
 #designer3d .view-cube-hint{display:none}
-@media(max-width:600px){#designer3d #viewCube{width:108px;height:108px;top:9px;right:9px}#designer3d #viewCube svg{width:94px;height:94px}}
+@media(max-width:600px){#designer3d #viewCube{width:108px;height:108px;top:9px;left:calc(100% - 117px);right:auto}#designer3d #viewCube svg{width:94px;height:94px}#designer3d .view-cube-position-gizmo{left:-32px;transform:scale(.9);transform-origin:right center}}
 
 /* Let the 3D viewport claim the full workspace now that the inspector is docked. */
 #designer3d .designer{grid-template-columns:minmax(0,1fr)!important;gap:0!important}
@@ -234,8 +243,16 @@ function roundedSvgPath(points,radius=5){if(points.length<3)return'';const p=poi
 let viewCubeOrientation=null,viewCubeCameraQuaternion=null;
 function setupViewCube(host){
  const wrap=document.createElement('div');wrap.id='viewCube';wrap.setAttribute('aria-label','3D view orientation cube');
- wrap.innerHTML='<div class="view-cube-caption">view</div><svg viewBox="0 0 120 120" role="group" aria-label="drag the cube to rotate it; click a face, edge, or corner to move the camera"></svg><div class="view-cube-hint">drag cube · click face, edge or corner</div>';host.appendChild(wrap);
+ wrap.innerHTML='<div class="view-cube-caption">view</div><svg viewBox="0 0 120 120" role="group" aria-label="drag the cube to rotate it; click a face, edge, or corner to move the camera"></svg><div class="view-cube-position-gizmo" role="group" aria-label="Move orientation cube within viewer"><button type="button" class="cube-pos-arrow cube-pos-up" data-axis="y" data-sign="-1" aria-label="Move cube up">↑</button><button type="button" class="cube-pos-arrow cube-pos-left" data-axis="x" data-sign="-1" aria-label="Move cube left">←</button><button type="button" class="cube-pos-center" aria-label="Move cube freely" title="Drag to move cube freely">✥</button><button type="button" class="cube-pos-arrow cube-pos-right" data-axis="x" data-sign="1" aria-label="Move cube right">→</button><button type="button" class="cube-pos-arrow cube-pos-down" data-axis="y" data-sign="1" aria-label="Move cube down">↓</button></div><div class="view-cube-hint">drag cube · click face, edge or corner</div>';host.appendChild(wrap);
  const svg=wrap.querySelector('svg');let drag=null,suppressClick=false;
+ let cubeOffset={x:0,y:0};
+ const positionGizmo=wrap.querySelector('.view-cube-position-gizmo');
+ const applyCubeOffset=()=>{const maxX=Math.max(0,host.clientWidth-wrap.offsetWidth),maxY=Math.max(0,host.clientHeight-wrap.offsetHeight);cubeOffset.x=THREE.MathUtils.clamp(cubeOffset.x,0,maxX);cubeOffset.y=THREE.MathUtils.clamp(cubeOffset.y,0,maxY);wrap.style.left=cubeOffset.x+'px';wrap.style.top=cubeOffset.y+'px';wrap.style.right='auto'};
+ const beginCubeMove=(e,axis=null,sign=1)=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();const start={x:e.clientX,y:e.clientY,offsetX:cubeOffset.x,offsetY:cubeOffset.y};const target=e.currentTarget;target.setPointerCapture(e.pointerId);const move=ev=>{const dx=ev.clientX-start.x,dy=ev.clientY-start.y;cubeOffset.x=start.offsetX+(axis==='x'?dx*sign:axis?0:dx);cubeOffset.y=start.offsetY+(axis==='y'?dy*sign:axis?0:dy);applyCubeOffset()};const end=ev=>{target.removeEventListener('pointermove',move);target.removeEventListener('pointerup',end);target.removeEventListener('pointercancel',end)};target.addEventListener('pointermove',move);target.addEventListener('pointerup',end);target.addEventListener('pointercancel',end)};
+ positionGizmo.querySelectorAll('[data-axis]').forEach(btn=>btn.addEventListener('pointerdown',e=>beginCubeMove(e,btn.dataset.axis,Number(btn.dataset.sign))));
+ positionGizmo.querySelector('.cube-pos-center').addEventListener('pointerdown',e=>beginCubeMove(e));
+ wrap.style.left='calc(100% - 146px)';wrap.style.right='auto';wrap.style.top='14px';
+ const resizeCubePosition=()=>{if(wrap.style.left.includes('calc'))return;applyCubeOffset()};window.addEventListener('resize',resizeCubePosition);
  const activate=target=>{if(!target)return;if(target.dataset.face)setCameraDirection(new THREE.Vector3(...target.dataset.face.split(',').map(Number)));else if(target.dataset.corner)setCameraDirection(new THREE.Vector3(...target.dataset.corner.split(',').map(Number)));else if(target.dataset.edge)setCameraDirection(new THREE.Vector3(...target.dataset.edge.split(',').map(Number)))};
  wrap.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,moved:false};wrap.setPointerCapture(e.pointerId);e.preventDefault()});
  wrap.addEventListener('pointermove',e=>{if(!drag||!viewCubeOrientation)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>1)drag.moved=true;if(drag.moved){const yaw=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-dx*.012),pitch=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-dy*.012);viewCubeOrientation.premultiply(yaw).multiply(pitch).normalize();renderViewCube()}drag.x=e.clientX;drag.y=e.clientY});
