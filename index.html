@@ -174,7 +174,7 @@ $('clearchart').onclick=()=>{if(!confirm('clear every stitch from this chart?'))
 $('newchart').onclick=()=>{editingSavedChartId='';$('chartname').value='';$('chartfeedback').textContent='new chart ready';chart={rows:12,cols:24,cells:Array.from({length:12},()=>Array.from({length:24},()=>null))};chartProjectId='';chartComponentId='';saveChart();syncChartLinks();renderChart()};
 $('savechart').onclick=()=>{const p=projects.find(x=>x.id===chartProjectId),c=p?.components.find(x=>x.id===chartComponentId),existing=savedCharts.find(x=>x.id===editingSavedChartId),name=$('chartname').value.trim()||existing?.name||c?.name||'Untitled chart';const record={id:existing?.id||'chart-'+Date.now(),name,projectId:chartProjectId,componentId:chartComponentId,rows:chart.rows,cols:chart.cols,cells:JSON.parse(JSON.stringify(chart.cells)),yarns:JSON.parse(JSON.stringify(yarns)),createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now()};if(existing)Object.assign(existing,record);else{savedCharts.unshift(record);editingSavedChartId=record.id}saveChartLibrary();$('chartname').value=name;$('chartfeedback').textContent=existing?'chart updated':'chart saved';renderPatternLibrary();renderPartChartLink();const activeAffected=activeModel.parts.some(part=>part.chartId===record.id);Object.values(models).forEach(model=>(model.parts||[]).forEach(part=>{if(part.chartId===record.id){crochetRoundCache.delete(part.id);crochetTopologyCache.delete(part.id)}}));if(activeAffected){renderCrochetRounds();render3D()}}
 function loadSavedChart(id){const item=savedCharts.find(x=>x.id===id);if(!item)return;editingSavedChartId=item.id;$('chartname').value=item.name;chart={rows:item.rows,cols:item.cols,cells:JSON.parse(JSON.stringify(item.cells))};chartProjectId=item.projectId||'';chartComponentId=item.componentId||'';saveChart();syncChartLinks();renderChart();go('designer2d')}
-function chartRowAudit(row,baseCount){
+function chartRowAudit(row,baseCount,roundIndex=0){
  const valid=['sc','hdc','dc','sl','ch','inc','dec'],count=Math.max(1,Math.min(240,Math.round(baseCount||1))),source=Array.isArray(row)?row:[];
  let mapped=0,ignored=0,placed=0;
  for(let i=0;i<count;i++){
@@ -183,14 +183,14 @@ function chartRowAudit(row,baseCount){
   placed+=cells.length;
   if(cells.length){mapped++;ignored+=cells.length-1}
  }
- const layout=crochetRoundLayout(count,count,source);
+ const layout=crochetRoundLayout(count,count,source,roundIndex);
  ignored+=layout.ignoredOperations||0;
  return {baseCount:count,placed,mapped,unmarked:Math.max(0,count-mapped),ignored,output:layout.stitchCount,increases:layout.increases,decreases:layout.decreases,stitches:layout.stitches};
 }
 function chartAudit(item,initialCount=6){
  let previous=Math.max(1,Math.min(240,Math.round(initialCount||6)));
  return (Array.isArray(item?.cells)?item.cells:[]).map((row,index)=>{
-  const audit=chartRowAudit(row,previous),result={...audit,round:index+1};
+  const audit=chartRowAudit(row,previous,index),result={...audit,round:index+1};
   previous=audit.output;
   return result;
  });
@@ -397,7 +397,7 @@ function defaultCrochetRounds(type){
 function ensureCrochetRounds(part){if(!Array.isArray(part.rounds)||part.rounds.length<2)part.rounds=defaultCrochetRounds(part.type);part.rounds=part.rounds.slice(0,80).map((r,i)=>({round:i+1,stitches:Math.max(1,Math.min(240,Number(r.stitches)||6)),operation:['manual','even','increase','decrease'].includes(r.operation)?r.operation:'manual'}));return part.rounds}
 const crochetRoundCache=new Map();
 const crochetTopologyCache=new Map();
-function crochetRoundLayout(previousCount,targetCount,chartRow){
+function crochetRoundLayout(previousCount,targetCount,chartRow,roundIndex=0){
  const valid=['sc','hdc','dc','sl','ch','inc','dec'];
  const baseCount=Math.max(1,Math.min(240,Math.round(previousCount||1)));
  const target=Math.max(1,Math.min(240,Math.round(targetCount||baseCount)));
@@ -415,12 +415,12 @@ function crochetRoundLayout(previousCount,targetCount,chartRow){
  }else{
   const delta=target-baseCount;
   if(delta>0){
-   const count=delta;
-   for(let i=0;i<baseCount;i++){const extra=Math.floor((i+1)*count/baseCount)-Math.floor(i*count/baseCount);if(extra>0)operations[i]={stitch:'inc',extraCount:extra}};
+   const count=delta,phase=(Math.max(0,Math.floor(roundIndex))%baseCount)/baseCount;
+   for(let i=0;i<baseCount;i++){const extra=Math.floor((i+1)*count/baseCount+phase)-Math.floor(i*count/baseCount+phase);if(extra>0)operations[i]={stitch:'inc',extraCount:extra}};
   }else if(delta<0){
-   const count=Math.min(-delta,Math.floor(baseCount/2));
+   const count=Math.min(-delta,Math.floor(baseCount/2)),phase=(Math.max(0,Math.floor(roundIndex))%baseCount)/baseCount;
    for(let j=0;j<count;j++){
-    let start=Math.floor(j*baseCount/count);
+    let start=Math.floor((j+phase)*baseCount/count);
     while(start<baseCount-1&&(operations[start]||operations[start+1]))start++;
     if(start<=baseCount-2)operations[start]={stitch:'dec'};
    }
@@ -459,7 +459,7 @@ function crochetRoundTopology(part){
   const source=chartRows[i],row=Array.isArray(source)?source:[];
   const hasShape=row.some(cell=>cell?.stitch==='inc'||cell?.stitch==='dec');
   const target=rounds[i]?.stitches??previousCount;
-  const layout=crochetRoundLayout(previousCount,hasShape?previousCount:target,row);
+  const layout=crochetRoundLayout(previousCount,hasShape?previousCount:target,row,i);
   layout.round=i+1;
   result.push(layout);previousCount=layout.stitchCount;
  }
