@@ -229,15 +229,17 @@ function buildCrochetRows(type,color,group,selected,partId,part){
   const threadMat=new THREE.MeshStandardMaterial({color:threadColor,roughness:1,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.1:0});
   const roundIndex=hasChart?Math.min(effectiveRounds.length-1,Math.floor((row-1)/rows*effectiveRounds.length)):-1;
   const baseline=ensureCrochetRounds(part)[roundIndex]?.stitches||36;
-  const shaped=roundIndex>=0?effectiveRounds[roundIndex].stitches:baseline;
+  const roundData=roundIndex>=0?effectiveRounds[roundIndex]:null;
+  const shaped=roundData?Math.max(1,roundData.stitches-(roundData.increases||0)):baseline;
   const shapeRatio=baseline>0?shaped/baseline:1;
   const count=Math.max(type==='cone'?8:11,Math.round((type==='wing'?density*.78:density)*ring*shapeRatio));
-  const rowOffset=row%2?.5:0,points=[];
+  const rowOffset=row%2?.5:0,points=[],usedChartCols=new Set();
   const basePhi=phi+step*.36,defaultTopPhi=phi-step*.30;
   for(let col=0;col<count;col++){
    const start=2*Math.PI*(col+rowOffset)/count,span=2*Math.PI/count;
-   const chartCol=hasChart?Math.min(chartRow.length-1,Math.floor(col/count*chartRow.length)):-1;
-   const cell=chartCol>=0?chartRow[chartCol]:null;
+   const chartCol=hasChart&&chartRow.length?Math.min(chartRow.length-1,Math.floor(col/count*chartRow.length)):-1;
+   let cell=chartCol>=0?chartRow[chartCol]:null;
+   if(chartCol>=0){if(usedChartCols.has(chartCol))cell=null;else usedChartCols.add(chartCol)}
    const stitch=cell?.stitch||'sc';
    const height={sl:-.10,sc:0,hdc:.12,dc:.25,ch:.18,inc:.04,dec:-.04}[stitch]??0;
    const topPhi=defaultTopPhi-height*step;
