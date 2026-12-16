@@ -181,7 +181,7 @@ function patternRows(item){
   const runs=[];
   tokens.forEach(token=>{
    const last=runs[runs.length-1];
-   if(last&&last===token)runs[runs.length-1]={token,count:runs[runs.length-1].count+1};
+   if(last&&last.token===token)last.count++;
    else runs.push({token,count:1});
   });
   return runs.map(run=>(run.count>1?run.count+' ':'')+run.token).join(', ');
