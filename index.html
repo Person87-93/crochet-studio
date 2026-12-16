@@ -265,15 +265,17 @@ function animateCameraTo(direction,distance,upVector){
  const fixedTarget=cameraTarget.clone(),dir=direction.clone().normalize(),up=upVector?upVector.clone():new THREE.Vector3(0,1,0);
  const endPosition=fixedTarget.clone().addScaledVector(dir,distance);
  const endCamera=threeCamera.clone();endCamera.position.copy(endPosition);endCamera.up.copy(up);endCamera.lookAt(fixedTarget);endCamera.updateMatrixWorld(true);
- cameraTween={startPosition:threeCamera.position.clone(),endPosition,startQuaternion:threeCamera.quaternion.clone(),endQuaternion:endCamera.quaternion.clone(),startTime:performance.now(),duration:650,target:fixedTarget};
+ const startOffset=threeCamera.position.clone().sub(fixedTarget),directionRotation=new THREE.Quaternion().setFromUnitVectors(startOffset.clone().normalize(),dir);
+ cameraTween={startOffset,directionRotation,startQuaternion:threeCamera.quaternion.clone(),endQuaternion:endCamera.quaternion.clone(),startTime:performance.now(),duration:700,target:fixedTarget,distance:startOffset.length()};
 }
 function updateCameraTween(){
  if(!cameraTween||!threeCamera)return;
  const t=THREE.MathUtils.clamp((performance.now()-cameraTween.startTime)/cameraTween.duration,0,1),ease=t*t*(3-2*t);
- threeCamera.position.lerpVectors(cameraTween.startPosition,cameraTween.endPosition,ease);
+ const turn=cameraTween.directionRotation.clone();turn.slerp(new THREE.Quaternion(),1-ease);
+ threeCamera.position.copy(cameraTween.target).add(cameraTween.startOffset.clone().applyQuaternion(turn).setLength(cameraTween.distance));
  threeCamera.quaternion.slerpQuaternions(cameraTween.startQuaternion,cameraTween.endQuaternion,ease);
  threeCamera.updateMatrixWorld();
- if(t>=1){threeCamera.position.copy(cameraTween.endPosition);threeCamera.quaternion.copy(cameraTween.endQuaternion);cameraTween=null}
+ if(t>=1){threeCamera.position.copy(cameraTween.target).add(cameraTween.startOffset.clone().applyQuaternion(cameraTween.directionRotation).setLength(cameraTween.distance));threeCamera.quaternion.copy(cameraTween.endQuaternion);cameraTween=null}
 }
 function setCameraDirection(direction){
  if(!threeCamera)return;
