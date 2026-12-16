@@ -84,8 +84,21 @@ const $=id=>document.getElementById(id);
   if(key==='3'){e.preventDefault();click('viewtop');return;}
   if(selectedPart<0||activeModel.parts[selectedPart]?.locked)return;
   const step=shift?.5:.1, p=activeModel.parts[selectedPart];let changed=false;
-  if(key==='arrowleft'){p.x-=step;changed=true;}else if(key==='arrowright'){p.x+=step;changed=true;}
-  else if(key==='arrowup'){p.z-=step;changed=true;}else if(key==='arrowdown'){p.z+=step;changed=true;}
+  const moveOnBase=(screenDirection,amount)=>{
+   if(!threeCamera||!threeRoot)return;
+   threeCamera.updateMatrixWorld(true);threeRoot.updateMatrixWorld(true);
+   const worldDirection=new THREE.Vector3().setFromMatrixColumn(threeCamera.matrixWorld,screenDirection==='right'?0:1);
+   worldDirection.y=0;if(worldDirection.lengthSq()<1e-8)return;worldDirection.normalize();
+   const inverseRoot=threeRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
+   worldDirection.applyQuaternion(inverseRoot);worldDirection.y=0;
+   if(worldDirection.lengthSq()<1e-8)return;worldDirection.normalize();
+   p.x+=worldDirection.x*amount;p.z+=worldDirection.z*amount;
+   if($('snapgrid')?.checked){const grid=Number($('snapstep')?.value)||.5;p.x=Math.round(p.x/grid)*grid;p.z=Math.round(p.z/grid)*grid;}
+  };
+  if(key==='arrowleft'){moveOnBase('right',-step);changed=true;}
+  else if(key==='arrowright'){moveOnBase('right',step);changed=true;}
+  else if(key==='arrowup'){moveOnBase('up',step);changed=true;}
+  else if(key==='arrowdown'){moveOnBase('up',-step);changed=true;}
   else if(key==='pageup'){p.y+=step;changed=true;}else if(key==='pagedown'){p.y-=step;changed=true;}
   else if(key==='q'){p.ry-=Math.PI/12;changed=true;}else if(key==='e'){p.ry+=Math.PI/12;changed=true;}
   if(changed){e.preventDefault();render3D();updatePartControls();persistModels();}
