@@ -160,8 +160,15 @@ function crochetPatternText(part){
   const previous=i?rounds[i-1].stitches:null,delta=previous===null?null:r.stitches-previous;
   let change='starting round';
   if(delta===0)change='work '+r.stitches+' sc evenly';
-  else if(delta>0)change='increase by '+delta+' stitches across the round';
-  else if(delta<0)change='decrease by '+Math.abs(delta)+' stitches across the round';
+  else if(delta>0){
+   const groups=previous/delta,plain=groups-1;
+   if(Number.isInteger(groups)&&plain>=0){const repeat=(plain?plain+' sc, ':'')+'inc';change='('+repeat+') repeat '+delta+' times'}
+   else change='distribute '+delta+' increases as evenly as possible across '+previous+' stitches';
+  }else if(delta<0){
+   const decreases=Math.abs(delta),groups=previous/decreases,plain=groups-2;
+   if(Number.isInteger(groups)&&plain>=0){const repeat=(plain?plain+' sc, ':'')+'dec';change='('+repeat+') repeat '+decreases+' times'}
+   else change='distribute '+decreases+' decreases as evenly as possible across '+previous+' stitches';
+  }
   if(r.operation==='increase'&&delta!==null&&delta<=0)change+=' [check: marked increase, but stitch count did not rise]';
   if(r.operation==='decrease'&&delta!==null&&delta>=0)change+=' [check: marked decrease, but stitch count did not fall]';
   if(r.operation==='even'&&delta!==null&&delta!==0)change+=' [check: marked even, but stitch count changed]';
