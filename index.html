@@ -557,7 +557,7 @@ function crochetValidateTopology(part){
   if(expectedTop!==row.stitchCount)issues.push('R'+row.round+': generated top count does not match its stitch total.');
   summary.push({round:row.round,base:row.baseCount,top:row.stitchCount,inc:row.increases,dec:row.decreases});
  });
- return {valid:issues.length===0,issues,summary};
+ const edges=rows.reduce((total,row)=>total+row.stitches.reduce((n,stitch)=>n+stitch.baseIndices.length+3,0),0),nodes=new Set(rows.flatMap((row,index)=>row.stitches.flatMap(stitch=>[...stitch.baseIndices.map(base=>(index===0?'foundation':'r'+index)+':top:'+base),'r'+(index+1)+':s'+stitch.topIndex+':stem-in','r'+(index+1)+':s'+stitch.topIndex+':stem-out','r'+(index+1)+':top:'+stitch.topIndex]))).size;return {valid:issues.length===0,issues,summary,nodes,edges};
 }
 function crochetConnectionText(part){
  const topology=crochetRoundTopology(part),audit=crochetValidateTopology(part);
@@ -570,7 +570,7 @@ function crochetConnectionText(part){
   const remaining=row.stitches.length-items.length;
   return 'R'+row.round+' · '+row.baseCount+' base / '+row.stitchCount+' top\n'+items.join('  ·  ')+(remaining?'  ·  … '+remaining+' more connections':'');
  });
- return (audit.valid?'topology checks passed':'topology warnings: '+audit.issues.join(' '))+'\n\n'+rows.join('\n\n');
+ return (audit.valid?'topology checks passed':'topology warnings: '+audit.issues.join(' '))+' · '+audit.nodes+' graph nodes / '+audit.edges+' directed edges\n\n'+rows.join('\n\n');
 }
 function renderCrochetRounds(){
  const p=activeModel.parts[selectedPart],host=$('roundeditor'),preview=$('roundpattern');if(!host||!preview)return;
@@ -783,7 +783,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
   geometry.computeVertexNormals();
   const threadMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.94,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.08:0});
   const yarn=new THREE.Mesh(geometry,threadMat);
-  yarn.userData.partId=partId;yarn.userData.continuousYarnPath=true;yarn.userData.chartDriven=!!linkedChart;yarn.userData.crochetTopology=graphRows;yarn.userData.stitchGraph={nodes:graphRows.flatMap(row=>row.stitches.flatMap(stitch=>[...stitch.baseNodeIds,...stitch.stemNodeIds,stitch.topNodeId])),edges:graphRows.flatMap(row=>row.stitches.flatMap(stitch=>stitch.edges)),rounds:graphRows.length};yarn.userData.physics=physics;yarn.userData.rendering={tubeRadius:thickness,radialSegments,tubularSegments,totalLength};yarn.renderOrder=1;group.add(yarn);
+  yarn.userData.partId=partId;yarn.userData.continuousYarnPath=true;yarn.userData.chartDriven=!!linkedChart;yarn.userData.crochetTopology=graphRows;yarn.userData.stitchGraph={nodes:[...new Set(graphRows.flatMap(row=>row.stitches.flatMap(stitch=>[...stitch.baseNodeIds,...stitch.stemNodeIds,stitch.topNodeId])))],edges:graphRows.flatMap(row=>row.stitches.flatMap(stitch=>stitch.edges)),rounds:graphRows.length};yarn.userData.physics=physics;yarn.userData.rendering={tubeRadius:thickness,radialSegments,tubularSegments,totalLength};yarn.renderOrder=1;group.add(yarn);
  }
 }
 function buildGeometry(p){
