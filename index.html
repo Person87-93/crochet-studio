@@ -530,16 +530,35 @@ function crochetPatternText(part){
   return 'R'+row.round+': '+row.stitchCount+' sts  |  '+describe(row)+details;
  }).join(String.fromCharCode(10));
 }
+function crochetValidateTopology(part){
+ const rows=crochetRoundTopology(part),issues=[],summary=[];
+ rows.forEach(row=>{
+  let expectedBase=0,expectedTop=0;
+  row.stitches.forEach((stitch,index)=>{
+   if(stitch.topIndex!==expectedTop)issues.push('R'+row.round+' stitch '+(index+1)+': top index is not sequential.');
+   if(stitch.baseIndices[0]!==expectedBase)issues.push('R'+row.round+' stitch '+(index+1)+': base coverage skips or overlaps a stitch.');
+   if(stitch.stitch==='dec'&&stitch.baseIndices.length!==2)issues.push('R'+row.round+' stitch '+(index+1)+': decrease does not consume exactly two bases.');
+   if(stitch.stitch!=='dec'&&stitch.baseIndices.length!==1)issues.push('R'+row.round+' stitch '+(index+1)+': non-decrease uses multiple bases.');
+   expectedBase+=stitch.baseIndices.length;expectedTop++;
+  });
+  if(expectedBase!==row.baseCount)issues.push('R'+row.round+': consumed '+expectedBase+' of '+row.baseCount+' base stitches.');
+  if(expectedTop!==row.stitchCount)issues.push('R'+row.round+': generated top count does not match its stitch total.');
+  summary.push({round:row.round,base:row.baseCount,top:row.stitchCount,inc:row.increases,dec:row.decreases});
+ });
+ return {valid:issues.length===0,issues,summary};
+}
 function crochetConnectionText(part){
- const topology=crochetRoundTopology(part);
- return topology.map(row=>{
-  const limit=36,items=row.stitches.slice(0,limit).map(stitch=>{
+ const topology=crochetRoundTopology(part),audit=crochetValidateTopology(part);
+ const rows=topology.map(row=>{
+  const limit=48,items=row.stitches.slice(0,limit).map(stitch=>{
    const bases=stitch.baseIndices.map(index=>index+1).join('+'),top=stitch.topIndex+1;
-   return bases+' → '+top+' ('+stitch.stitch+')';
+   const color=stitch.color?(savedCharts.find(c=>c.id===part.chartId)?.yarns||yarns).find(y=>y.id===stitch.color)?.name:'';
+   return bases+' → '+top+' ('+stitch.stitch+(stitch.branch!==undefined?', branch '+(stitch.branch+1):'')+(color?', '+color:'')+')';
   });
   const remaining=row.stitches.length-items.length;
   return 'R'+row.round+' · '+row.baseCount+' base / '+row.stitchCount+' top\n'+items.join('  ·  ')+(remaining?'  ·  … '+remaining+' more connections':'');
- }).join('\n\n');
+ });
+ return (audit.valid?'topology checks passed':'topology warnings: '+audit.issues.join(' '))+'\n\n'+rows.join('\n\n');
 }
 function renderCrochetRounds(){
  const p=activeModel.parts[selectedPart],host=$('roundeditor'),preview=$('roundpattern');if(!host||!preview)return;
