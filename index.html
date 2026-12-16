@@ -303,6 +303,8 @@ function updatePartControls(){const p=activeModel.parts[selectedPart],locked=!!p
 function roundedSvgPath(points,radius=5){if(points.length<3)return'';const p=points.map(v=>({x:v.x,y:v.y}));let d='';for(let i=0;i<p.length;i++){const prev=p[(i+p.length-1)%p.length],cur=p[i],next=p[(i+1)%p.length],a={x:cur.x-prev.x,y:cur.y-prev.y},b={x:next.x-cur.x,y:next.y-cur.y},la=Math.hypot(a.x,a.y)||1,lb=Math.hypot(b.x,b.y)||1,r=Math.min(radius,la*.22,lb*.22),before={x:cur.x-a.x/la*r,y:cur.y-a.y/la*r},after={x:cur.x+b.x/lb*r,y:cur.y+b.y/lb*r};d+=(i===0?'M':'L')+`${before.x.toFixed(2)} ${before.y.toFixed(2)} Q ${cur.x.toFixed(2)} ${cur.y.toFixed(2)} ${after.x.toFixed(2)} ${after.y.toFixed(2)} `;}return d+'Z'}
 let viewCubeOrientation=null,viewCubeCameraQuaternion=null;
 function setupViewCube(host){
+ if(!host)return null;
+ const existing=host.querySelector('#viewCube');if(existing)return existing;
  const wrap=document.createElement('div');wrap.id='viewCube';wrap.setAttribute('aria-label','3D view orientation cube');
  wrap.innerHTML='<div class="view-cube-caption">view</div><svg viewBox="0 0 120 120" role="group" aria-label="drag the cube to rotate it; click a face, edge, or corner to move the camera"></svg><div class="view-cube-position-gizmo"><button type="button" class="cube-pos-center" aria-label="Drag to move orientation cube" title="Drag to move cube">✥</button></div><div class="view-cube-hint">drag cube · click face, edge or corner</div>';host.appendChild(wrap);
  const svg=wrap.querySelector('svg');let drag=null,suppressClick=false;
