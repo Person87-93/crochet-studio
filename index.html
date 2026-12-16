@@ -426,7 +426,7 @@ function renderCrochetRounds(){
  const p=activeModel.parts[selectedPart],host=$('roundeditor'),preview=$('roundpattern');if(!host||!preview)return;
  if(!p){host.innerHTML='<div class="muted" style="font-size:11px">select a part to edit its construction.</div>';preview.textContent='';return}
  const rounds=ensureCrochetRounds(p);
- host.innerHTML=rounds.map((r,i)=>'<div style="display:grid;grid-template-columns:42px minmax(62px,1fr) minmax(92px,1.2fr);gap:5px;align-items:center;margin:4px 0"><span class="muted" style="font-size:11px">R'+r.round+'</span><input aria-label="round '+r.round+' stitch count" data-roundcount="'+i+'" type="number" min="1" max="240" value="'+r.stitches+'" class="btn" style="width:100%;min-width:0;padding:5px"><select aria-label="round '+r.round+' shaping" data-roundop="'+i+'" class="btn" style="width:100%;min-width:0;padding:5px" '+(i===0?'disabled':'')+'><option value="manual" '+(r.operation==='manual'?'selected':'')+'>manual</option><option value="even" '+(r.operation==='even'?'selected':'')+'>even</option><option value="increase" '+(r.operation==='increase'?'selected':'')+'>increase</option><option value="decrease" '+(r.operation==='decrease'?'selected':'')+'>decrease</option></select></div>').join('');
+ host.innerHTML=rounds.map((r,i)=>'<div style="display:grid;grid-template-columns:42px minmax(62px,1fr) minmax(92px,1.2fr);gap:5px;align-items:center;margin:4px 0"><span class="muted" style="font-size:11px">R'+r.round+'</span><input aria-label="round '+r.round+' stitch count" data-roundcount="'+i+'" type="number" min="'+(i===0?1:Math.ceil(rounds[i-1].stitches/2))+'" max="240" value="'+r.stitches+'" class="btn" style="width:100%;min-width:0;padding:5px"><select aria-label="round '+r.round+' shaping" data-roundop="'+i+'" class="btn" style="width:100%;min-width:0;padding:5px" '+(i===0?'disabled':'')+'><option value="manual" '+(r.operation==='manual'?'selected':'')+'>manual</option><option value="even" '+(r.operation==='even'?'selected':'')+'>even</option><option value="increase" '+(r.operation==='increase'?'selected':'')+'>increase</option><option value="decrease" '+(r.operation==='decrease'?'selected':'')+'>decrease</option></select></div>').join('');
  preview.textContent=crochetPatternText(p);
  host.querySelectorAll('[data-roundcount]').forEach(el=>{
   const index=Number(el.dataset.roundcount);
@@ -437,12 +437,15 @@ function renderCrochetRounds(){
    const selector=host.querySelector('[data-roundop="'+index+'"]');if(selector)selector.value=rounds[index].operation;
   };
   el.oninput=()=>{
-   rounds[index].stitches=Math.max(1,Math.min(240,Number(el.value)||1));
+   const minimum=index===0?1:Math.ceil(rounds[index-1].stitches/2);
+   rounds[index].stitches=Math.max(minimum,Math.min(240,Number(el.value)||minimum));
+   el.value=rounds[index].stitches;el.min=minimum;
    updateOperation();crochetRoundCache.delete(p.id);crochetTopologyCache.delete(p.id);
    preview.textContent=crochetPatternText(p);
   };
   el.onchange=()=>{
-   rounds[index].stitches=Math.max(1,Math.min(240,Number(el.value)||1));
+   const minimum=index===0?1:Math.ceil(rounds[index-1].stitches/2);
+   rounds[index].stitches=Math.max(minimum,Math.min(240,Number(el.value)||minimum));
    updateOperation();render3D();renderCrochetRounds();persistModels();
   };
  });
