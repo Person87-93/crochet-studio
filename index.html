@@ -502,7 +502,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    const baseSpan=2*Math.PI/Math.max(1,row.baseCount);
    const firstBase=baseAngles[0]??topTheta,lastBase=baseAngles[baseAngles.length-1]??firstBase;
    const startTheta=firstBase-baseSpan*.16,endTheta=lastBase+baseSpan*.16;
-   const loopHeight={sl:0,sc:.08,hdc:.22,dc:.38,ch:.32,inc:.08,dec:.04}[stitch.stitch]??.08;
+   const loopHeight={sl:.12,sc:.72,hdc:1.12,dc:1.62,ch:1.3,inc:.72,dec:.42}[stitch.stitch]??.72;
    const tint=chartPalette.find(y=>y.id===stitch.color)?.hex||color;
    const threadColor=new THREE.Color(tint).lerp(new THREE.Color('#ffffff'),.06);
    const midBase=(firstBase+lastBase)*.5;
@@ -511,7 +511,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
     pointAt(startTheta,basePhi,thickness*1.02),
     pointAt(stemStart-topSpan*.16,basePhi+(topPhi-basePhi)*.48,thickness*1.05),
     pointAt(topTheta-topSpan*.28,topPhi,thickness*1.08+hookLift*.2),
-    pointAt(topTheta,topPhi-step*.095,thickness*(1.22+loopHeight)+hookLift*.45),
+    pointAt(topTheta,topPhi-step*.16,thickness*(2.05+loopHeight)+hookLift*.45),
     pointAt(topTheta+topSpan*.28,topPhi,thickness*1.08+hookLift*.2),
     pointAt(stemEnd+topSpan*.12,basePhi+(topPhi-basePhi)*.48,thickness*1.05),
     pointAt(endTheta,basePhi,thickness*1.02)
@@ -570,7 +570,7 @@ function buildGeometry(p){
   g.computeVertexNormals();
  }
  const baseColor=new THREE.Color(p.color).lerp(new THREE.Color('#000000'),.13);
- const yarnMat=new THREE.MeshStandardMaterial({color:baseColor,roughness:1,metalness:0,emissive:selected?0x302719:0x000000,emissiveIntensity:selected?.2:0});
+ const yarnMat=new THREE.MeshStandardMaterial({color:baseColor,roughness:1,metalness:0,transparent:true,opacity:.12,depthWrite:false,emissive:selected?0x302719:0x000000,emissiveIntensity:selected?.2:0});
  const body=new THREE.Mesh(g,yarnMat);body.userData.partId=p.id;group.add(body);
  if(p.type==='torus'){
   const threadMat=new THREE.MeshStandardMaterial({color:new THREE.Color(p.color).lerp(new THREE.Color('#ffffff'),.08),roughness:1});
