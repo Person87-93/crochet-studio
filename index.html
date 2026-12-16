@@ -642,9 +642,52 @@ function relaxCrochetYarnPath(points,fixedMask,diameter,requestedIterations){
      }
     }
    }
+   const segmentCells=new Map(),segmentSize=Math.max(cellSize*2,1e-4);
+   for(let i=0;i<count-1;i++){
+    const midpoint=points[i].clone().add(points[i+1]).multiplyScalar(.5),key=Math.floor(midpoint.x/segmentSize)+','+Math.floor(midpoint.y/segmentSize)+','+Math.floor(midpoint.z/segmentSize);
+    if(!segmentCells.has(key))segmentCells.set(key,[]);segmentCells.get(key).push(i);
+   }
+   const segmentPairs=new Set();
+   for(let i=0;i<count-1;i++){
+    const midpoint=points[i].clone().add(points[i+1]).multiplyScalar(.5),cx=Math.floor(midpoint.x/segmentSize),cy=Math.floor(midpoint.y/segmentSize),cz=Math.floor(midpoint.z/segmentSize);
+    for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)for(let dz=-2;dz<=2;dz++){
+     const near=segmentCells.get((cx+dx)+','+(cy+dy)+','+(cz+dz));if(!near)continue;
+     for(const j of near){
+      if(j<=i+4)continue;
+      const pairKey=i+':'+j;if(segmentPairs.has(pairKey))continue;segmentPairs.add(pairKey);
+      const p1=points[i],q1=points[i+1],p2=points[j],q2=points[j+1];
+      const d1=q1.clone().sub(p1),d2=q2.clone().sub(p2),r=p1.clone().sub(p2);
+      const aa=d1.dot(d1),ee=d2.dot(d2),ff=d2.dot(r);let ss=0,tt=0;
+      if(aa<=1e-12&&ee<=1e-12)continue;
+      if(aa<=1e-12){tt=Math.max(0,Math.min(1,ff/ee))}
+      else{
+       const cc=d1.dot(r);
+       if(ee<=1e-12)ss=Math.max(0,Math.min(1,-cc/aa));
+       else{
+        const bb=d1.dot(d2),denom=aa*ee-bb*bb;
+        ss=denom!==0?Math.max(0,Math.min(1,(bb*ff-cc*ee)/denom)):0;
+        tt=(bb*ss+ff)/ee;
+        if(tt<0){tt=0;ss=Math.max(0,Math.min(1,-cc/aa))}
+        else if(tt>1){tt=1;ss=Math.max(0,Math.min(1,(bb-cc)/aa))}
+       }
+      }
+      const c1=p1.clone().addScaledVector(d1,ss),c2=p2.clone().addScaledVector(d2,tt),delta=c2.sub(c1),distance=delta.length();
+      if(distance>=minDistance)continue;
+      if(distance<1e-9)delta.set(((i+j)%2)?1:-1,.3,((i*3+j)%2)?1:-1).normalize();else delta.multiplyScalar(1/distance);
+      const weights=[inverseMass[i]*(1-ss),inverseMass[i+1]*ss,inverseMass[j]*(1-tt),inverseMass[j+1]*tt];
+      const denom=weights[0]*(1-ss)+weights[1]*ss+weights[2]*(1-tt)+weights[3]*tt;
+      if(denom<=1e-12)continue;
+      const correction=minDistance-distance;
+      points[i].addScaledVector(delta,-correction*weights[0]/denom);
+      points[i+1].addScaledVector(delta,-correction*weights[1]/denom);
+      points[j].addScaledVector(delta,correction*weights[2]/denom);
+      points[j+1].addScaledVector(delta,correction*weights[3]/denom);contacts++;
+     }
+    }
+   }
   }
  }
- return {iterations,contacts,collisionEnabled,stretchConstraints:count-1,bendConstraints:Math.max(0,count-2),minimumCenterlineDistance:minDistance};
+ return {iterations,contacts,collisionEnabled,contactMode:'point-and-segment',stretchConstraints:count-1,bendConstraints:Math.max(0,count-2),minimumCenterlineDistance:minDistance};
 }
 function buildCrochetRows(type,color,group,selected,partId,part){
  const yarnDiameter=Math.max(.5,Math.min(12,Number(part.yarnDiameterMm)||3.6));
