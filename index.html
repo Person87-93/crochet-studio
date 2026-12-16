@@ -154,22 +154,70 @@ function defaultCrochetRounds(type){
 }
 function ensureCrochetRounds(part){if(!Array.isArray(part.rounds)||part.rounds.length<2)part.rounds=defaultCrochetRounds(part.type);part.rounds=part.rounds.slice(0,80).map((r,i)=>({round:i+1,stitches:Math.max(1,Math.min(240,Number(r.stitches)||6)),operation:['manual','even','increase','decrease'].includes(r.operation)?r.operation:'manual'}));return part.rounds}
 const crochetRoundCache=new Map();
+const crochetTopologyCache=new Map();
+function crochetRoundLayout(previousCount,targetCount,chartRow){
+ const valid=['sc','hdc','dc','sl','ch','inc','dec'];
+ const baseCount=Math.max(1,Math.min(240,Math.round(previousCount||1)));
+ const target=Math.max(1,Math.min(240,Math.round(targetCount||baseCount)));
+ const row=Array.isArray(chartRow)?chartRow:[];
+ const mapped=Array.from({length:baseCount},(_,i)=>{
+  if(!row.length)return null;
+  const from=Math.floor(i*row.length/baseCount),to=Math.max(from+1,Math.floor((i+1)*row.length/baseCount));
+  const cells=row.slice(from,to).filter(cell=>cell&&valid.includes(cell.stitch));
+  return cells.find(cell=>cell.stitch==='inc'||cell.stitch==='dec')||cells[0]||null;
+ });
+ const chartHasShape=mapped.some(cell=>cell?.stitch==='inc'||cell?.stitch==='dec');
+ const operations=Array(baseCount).fill(null);
+ if(chartHasShape){
+  mapped.forEach((cell,i)=>{operations[i]=cell});
+ }else{
+  const delta=target-baseCount;
+  if(delta>0){
+   const count=Math.min(delta,baseCount);
+   for(let i=0;i<baseCount;i++)if(Math.floor((i+1)*count/baseCount)>Math.floor(i*count/baseCount))operations[i]={stitch:'inc'};
+  }else if(delta<0){
+   const count=Math.min(-delta,Math.floor(baseCount/2)),denom=Math.max(1,baseCount-1);
+   for(let i=0;i<baseCount-1;i++){
+    if(Math.floor((i+1)*count/denom)>Math.floor(i*count/denom)&&!operations[i]&&!operations[i+1])operations[i]={stitch:'dec'};
+   }
+  }
+  mapped.forEach((cell,i)=>{if(cell&&cell.stitch!=='inc'&&cell.stitch!=='dec')operations[i]=cell});
+ }
+ const stitches=[];let base=0,top=0,increases=0,decreases=0;
+ while(base<baseCount){
+  const cell=operations[base],kind=cell?.stitch||'sc',color=cell?.color||null;
+  if(kind==='dec'&&base+1<baseCount){
+   stitches.push({baseIndices:[base,base+1],topIndex:top++,stitch:'dec',color});
+   base+=2;decreases++;
+  }else if(kind==='inc'){
+   for(let branch=0;branch<2;branch++)stitches.push({baseIndices:[base],topIndex:top++,stitch:'inc',color,branch});
+   base++;increases++;
+  }else{
+   stitches.push({baseIndices:[base],topIndex:top++,stitch:valid.includes(kind)?kind:'sc',color});
+   base++;
+  }
+ }
+ return {baseCount,stitches,stitchCount:stitches.length,increases,decreases,chartDriven:chartHasShape};
+}
+function crochetRoundTopology(part){
+ if(crochetTopologyCache.has(part.id))return crochetTopologyCache.get(part.id);
+ const rounds=ensureCrochetRounds(part),chart=savedCharts.find(c=>c.id===part.chartId);
+ const chartRows=Array.isArray(chart?.cells)?chart.cells:[];
+ const count=Math.max(1,Math.min(80,Math.max(rounds.length,chartRows.length)));
+ const result=[];let previousCount=rounds[0]?.stitches||6;
+ for(let i=0;i<count;i++){
+  const source=chartRows[i],row=Array.isArray(source)?source:[];
+  const hasShape=row.some(cell=>cell?.stitch==='inc'||cell?.stitch==='dec');
+  const target=rounds[i]?.stitches??previousCount;
+  const layout=crochetRoundLayout(previousCount,hasShape?previousCount:target,row);
+  layout.round=i+1;
+  result.push(layout);previousCount=layout.stitchCount;
+ }
+ crochetTopologyCache.set(part.id,result);return result;
+}
 function chartConstructionRounds(part){
  if(crochetRoundCache.has(part.id))return crochetRoundCache.get(part.id);
- const rounds=ensureCrochetRounds(part).map(r=>({...r}));
- const chart=savedCharts.find(c=>c.id===part.chartId);
- if(!chart?.cells?.length){crochetRoundCache.set(part.id,rounds);return rounds}
- let cumulativeChange=0;
- const result=chart.cells.slice(0,80).map((cells,i)=>{
-  const row=Array.isArray(cells)?cells:[];
-  const increases=row.filter(c=>c?.stitch==='inc').length;
-  const decreases=row.filter(c=>c?.stitch==='dec').length;
-  cumulativeChange+=increases-decreases;
-  const base=rounds[i]?.stitches??(rounds[i-1]?.stitches||6);
-  const stitches=Math.max(1,Math.min(240,base+cumulativeChange));
-  const operation=increases>decreases?'increase':decreases>increases?'decrease':rounds[i]?.operation||'even';
-  return {round:i+1,stitches,operation,increases,decreases};
- });
+ const result=crochetRoundTopology(part).map(row=>({round:row.round,stitches:row.stitchCount,operation:row.increases>row.decreases?'increase':row.decreases>row.increases?'decrease':'even',increases:row.increases,decreases:row.decreases,baseCount:row.baseCount}));
  crochetRoundCache.set(part.id,result);return result;
 }
 function crochetProfileRadius(part,coordinate){
@@ -178,25 +226,15 @@ function crochetProfileRadius(part,coordinate){
  return Math.sqrt(count/max);
 }
 function crochetPatternText(part){
- const rounds=chartConstructionRounds(part),chart=savedCharts.find(c=>c.id===part.chartId),hasChart=!!chart?.cells?.length;
- return rounds.map((r,i)=>{
-  const previous=i?rounds[i-1].stitches:null,delta=previous===null?null:r.stitches-previous;
-  let change='starting round';
-  if(delta===0)change='work '+r.stitches+' sc evenly';
-  else if(delta>0){
-   const groups=previous/delta,plain=groups-1;
-   if(Number.isInteger(groups)&&plain>=0){const repeat=(plain?plain+' sc, ':'')+'inc';change='('+repeat+') repeat '+delta+' times'}
-   else change='distribute '+delta+' increases as evenly as possible across '+previous+' stitches';
-  }else if(delta<0){
-   const decreases=Math.abs(delta),groups=previous/decreases,plain=groups-2;
-   if(Number.isInteger(groups)&&plain>=0){const repeat=(plain?plain+' sc, ':'')+'dec';change='('+repeat+') repeat '+decreases+' times'}
-   else change='distribute '+decreases+' decreases as evenly as possible across '+previous+' stitches';
-  }
-  const chartRow=hasChart?(chart.cells[i]||[]):[];
-  const mix={};chartRow.forEach(cell=>{if(cell?.stitch)mix[cell.stitch]=(mix[cell.stitch]||0)+1});
-  const chartSummary=Object.entries(mix).map(([stitch,count])=>count+' '+stitch).join(', ');
-  if(chartSummary)change+=' | chart stitches: '+chartSummary;
-  return 'R'+r.round+': '+r.stitches+' stitches  |  '+change;
+ const topology=crochetRoundTopology(part);
+ return topology.map((row,i)=>{
+  let change='work '+row.baseCount+' stitches evenly';
+  if(row.increases&&row.decreases)change='work '+row.increases+' increases and '+row.decreases+' decreases across '+row.baseCount+' base stitches';
+  else if(row.increases)change='place '+row.increases+' increases across '+row.baseCount+' base stitches';
+  else if(row.decreases)change='place '+row.decreases+' decreases across '+row.baseCount+' base stitches';
+  const mix={};row.stitches.forEach(stitch=>{mix[stitch.stitch]=(mix[stitch.stitch]||0)+1});
+  const summary=Object.entries(mix).map(([stitch,n])=>n+' '+stitch).join(', ');
+  return 'R'+row.round+': '+row.stitchCount+' stitches  |  '+change+(summary?' | '+summary:'');
  }).join(String.fromCharCode(10));
 }
 function renderCrochetRounds(){
@@ -210,66 +248,55 @@ function renderCrochetRounds(){
  $('addround').disabled=!!p.locked||rounds.length>=80;$('removeround').disabled=!!p.locked||rounds.length<=2;
 }
 function buildCrochetRows(type,color,group,selected,partId,part){
- const density=Math.max(12,Math.min(60,Number(part.stitchDensity)||36));
  const thickness=Math.max(8,Math.min(32,Number(part.yarnThickness)||18))/1000;
- const rows=Math.max(10,Math.round(density*.62)),step=Math.PI/(rows+1);
+ const topology=crochetRoundTopology(part);
  const linkedChart=savedCharts.find(c=>c.id===part.chartId);
  const chartPalette=Array.isArray(linkedChart?.yarns)?linkedChart.yarns:yarns;
- const chartRows=Array.isArray(linkedChart?.cells)?linkedChart.cells:[];
- const effectiveRounds=chartConstructionRounds(part);
- const hasChart=chartRows.some(row=>Array.isArray(row)&&row.some(cell=>cell?.stitch));
- const yarnPath=[],pathColors=[];
+ const yarnPath=[],pathColors=[],graphRows=[];
  let previousRowColor=null;
- for(let row=1;row<=rows;row++){
-  const phi=row*step,ring=Math.max(.1,Math.sin(phi));
-  const chartIndex=hasChart?Math.min(chartRows.length-1,Math.floor((row-1)/rows*chartRows.length)):-1;
-  const chartRow=chartIndex>=0?(chartRows[chartIndex]||[]):[];
-  const counts={};chartRow.forEach(cell=>{if(cell?.color)counts[cell.color]=(counts[cell.color]||0)+1});
-  const dominant=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0]?.[0];
-  const rowColor=chartPalette.find(y=>y.id===dominant)?.hex||color;
-  const threadColor=new THREE.Color(rowColor).lerp(new THREE.Color('#ffffff'),.09);
-  const roundIndex=hasChart?Math.min(effectiveRounds.length-1,Math.floor((row-1)/rows*effectiveRounds.length)):-1;
-  const baseline=ensureCrochetRounds(part)[roundIndex]?.stitches||36;
-  const roundData=roundIndex>=0?effectiveRounds[roundIndex]:null;
-  const shaped=roundData?Math.max(1,roundData.stitches-(roundData.increases||0)):baseline;
-  const shapeRatio=baseline>0?shaped/baseline:1;
-  const count=Math.max(type==='cone'?8:11,Math.round((type==='wing'?density*.78:density)*ring*shapeRatio));
-  const rowOffset=row%2?.5:0,points=[],usedChartCols=new Set();
-  const basePhi=phi+step*.36,defaultTopPhi=phi-step*.30;
-  for(let col=0;col<count;col++){
-   const start=2*Math.PI*(col+rowOffset)/count,span=2*Math.PI/count;
-   const chartCol=hasChart&&chartRow.length?Math.min(chartRow.length-1,Math.floor(col/count*chartRow.length)):-1;
-   let cell=chartCol>=0?chartRow[chartCol]:null;
-   if(chartCol>=0){if(usedChartCols.has(chartCol))cell=null;else usedChartCols.add(chartCol)}
-   const stitch=cell?.stitch||'sc';
-   const height={sl:-.10,sc:0,hdc:.12,dc:.25,ch:.18,inc:.04,dec:-.04}[stitch]??0;
-   const topPhi=defaultTopPhi-height*step;
-   const lift=(p,amount=thickness*.72)=>p.addScaledVector(p.clone().normalize(),amount);
-   const p0=crochetSurface(start,basePhi,type,part),p4=crochetSurface(start+span,basePhi,type,part);
-   if(col===0)points.push(lift(p0));
-   if(stitch==='inc'){
-    const half=span*.5;
-    for(let n=0;n<2;n++){
-     const a=start+n*half,b=a+half;
-     points.push(lift(crochetSurface(a+half*.16,topPhi,type,part)),lift(crochetSurface(a+half*.5,topPhi-step*.07,type,part),thickness*.88),lift(crochetSurface(a+half*.84,topPhi,type,part)),lift(crochetSurface(b,basePhi,type,part)));
-    }
-   }else if(stitch==='ch'){
-    points.push(lift(crochetSurface(start+span*.2,topPhi,type,part),thickness*.9),lift(crochetSurface(start+span*.5,topPhi-step*.12,type,part),thickness*1.15),lift(crochetSurface(start+span*.8,topPhi,type,part),thickness*.9),lift(p4));
-   }else if(stitch==='dec'){
-    points.push(lift(crochetSurface(start+span*.32,topPhi+step*.06,type,part)),lift(crochetSurface(start+span*.5,topPhi-step*.02,type,part),thickness*.82),lift(crochetSurface(start+span*.68,topPhi+step*.06,type,part)),lift(p4));
-   }else{
-    points.push(lift(crochetSurface(start+span*.2,topPhi,type,part)),lift(crochetSurface(start+span*.5,topPhi-step*.09,type,part),thickness*(stitch==='sl'?.55:stitch==='dc'?1.05:.82)),lift(crochetSurface(start+span*.8,topPhi,type,part)),lift(p4));
-   }
-  }
-  if(points.length){
+ const rows=topology.length,step=Math.PI/(rows+1);
+ const lift=(point,amount)=>point.addScaledVector(point.clone().normalize(),amount);
+ const pointAt=(theta,phi,amount)=>lift(crochetSurface(theta,phi,type,part),amount);
+ for(let rowIndex=0;rowIndex<rows;rowIndex++){
+  const row=topology[rowIndex],phi=(rowIndex+1)*step;
+  const basePhi=Math.max(.015,phi-step*.56),topPhi=Math.min(Math.PI-.015,phi+step*.12);
+  const baseOffset=rowIndex%2?0:.5,topOffset=rowIndex%2?.5:0;
+  const currentRowColor=new THREE.Color(color).lerp(new THREE.Color('#ffffff'),.09);
+  const rowGraph=[];
+  row.stitches.forEach(stitch=>{
+   const baseAngles=stitch.baseIndices.map(index=>2*Math.PI*(index+baseOffset)/row.baseCount);
+   const topSpan=2*Math.PI/Math.max(1,row.stitchCount);
+   const topTheta=2*Math.PI*(stitch.topIndex+topOffset)/Math.max(1,row.stitchCount);
+   const baseSpan=2*Math.PI/Math.max(1,row.baseCount);
+   const firstBase=baseAngles[0]??topTheta,lastBase=baseAngles[baseAngles.length-1]??firstBase;
+   const startTheta=firstBase-baseSpan*.16;
+   const endTheta=lastBase+baseSpan*.16;
+   const height={sl:.42,sc:.72,hdc:.88,dc:1.02,ch:1.12,inc:.76,dec:.62}[stitch.stitch]??.72;
+   const tint=chartPalette.find(y=>y.id===stitch.color)?.hex||color;
+   const threadColor=new THREE.Color(tint).lerp(new THREE.Color('#ffffff'),.09);
+   const midBase=(firstBase+lastBase)*.5;
+   const stemStart=midBase+(topTheta-midBase)*.58;
+   const stemEnd=midBase+(topTheta-midBase)*.76;
+   const points=[
+    pointAt(startTheta,basePhi,thickness*.34),
+    pointAt(stemStart-topSpan*.16,basePhi+(topPhi-basePhi)*.48,thickness*.48),
+    pointAt(topTheta-topSpan*.28,topPhi,thickness*.72),
+    pointAt(topTheta,topPhi-step*.095,thickness*height),
+    pointAt(topTheta+topSpan*.28,topPhi,thickness*.72),
+    pointAt(stemEnd+topSpan*.12,basePhi+(topPhi-basePhi)*.48,thickness*.48),
+    pointAt(endTheta,basePhi,thickness*.34)
+   ];
    if(yarnPath.length){
-    const previous=yarnPath[yarnPath.length-1],next=points[0],bridge=previous.clone().lerp(next,.5);
-    bridge.addScaledVector(bridge.clone().normalize(),thickness*.42);
+    const previous=yarnPath[yarnPath.length-1],next=points[0];
+    const bridge=previous.clone().lerp(next,.5);
+    bridge.addScaledVector(bridge.clone().normalize(),thickness*.22);
     yarnPath.push(bridge);pathColors.push(previousRowColor.clone().lerp(threadColor,.5));
    }
    points.forEach(point=>{yarnPath.push(point);pathColors.push(threadColor.clone())});
    previousRowColor=threadColor.clone();
-  }
+   rowGraph.push({baseIndices:stitch.baseIndices.slice(),topIndex:stitch.topIndex,stitch:stitch.stitch,branch:stitch.branch??null});
+  });
+  graphRows.push({round:row.round,baseCount:row.baseCount,stitchCount:row.stitchCount,stitches:rowGraph});
  }
  if(yarnPath.length>3){
   const curve=new THREE.CatmullRomCurve3(yarnPath,false,'centripetal',.08);
@@ -287,7 +314,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
   const threadMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.1:0});
   const yarn=new THREE.Mesh(geometry,threadMat);
-  yarn.userData.partId=partId;yarn.userData.continuousYarnPath=true;yarn.userData.chartDriven=hasChart;yarn.renderOrder=1;group.add(yarn);
+  yarn.userData.partId=partId;yarn.userData.continuousYarnPath=true;yarn.userData.chartDriven=!!linkedChart;yarn.userData.crochetTopology=graphRows;yarn.renderOrder=1;group.add(yarn);
  }
 }
 function buildGeometry(p){
