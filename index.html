@@ -146,7 +146,7 @@ function crochetSurface(theta,phi,type,part){
 }
 function defaultCrochetRounds(type){
  const sets={sphere:[6,12,18,24,30,36,36,36,30,24,18,12,6],capsule:[6,12,18,24,30,36,36,36,36,36,36,36,36],cone:[6,12,18,24,30,36,30,24,18,12,6],wing:[6,12,18,24,30,36,36,30,24,18,12],cylinder:[36,36,36,36,36,36,36,36],tentacle:[18,18,18,18,18,18,18,18,18,18],torus:[24,24,24,24,24,24,24,24]};
- return (sets[type]||sets.sphere).map((stitches,i)=>({round:i+1,stitches,operation:'manual'}));
+ return (sets[type]||sets.sphere).map((stitches,i,all)=>({round:i+1,stitches,operation:i===0?'manual':stitches>all[i-1]?'increase':stitches<all[i-1]?'decrease':'even'}));
 }
 function ensureCrochetRounds(part){if(!Array.isArray(part.rounds)||part.rounds.length<2)part.rounds=defaultCrochetRounds(part.type);part.rounds=part.rounds.slice(0,80).map((r,i)=>({round:i+1,stitches:Math.max(1,Math.min(240,Number(r.stitches)||6)),operation:['manual','even','increase','decrease'].includes(r.operation)?r.operation:'manual'}));return part.rounds}
 function crochetProfileRadius(part,coordinate){
