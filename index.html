@@ -147,7 +147,7 @@ function crochetSurface(theta,phi,type,part){
   shaped.x*=radius/Math.max(.001,base);shaped.z*=radius/Math.max(.001,base);
  }
  const dimensions=crochetPhysicalDimensions(part);
- shaped.x*=dimensions.radius;shaped.y*=dimensions.height/2;shaped.z*=dimensions.radius;
+ shaped.x*=dimensions.scaleX;shaped.y*=dimensions.scaleY;shaped.z*=dimensions.scaleZ;
  return shaped;
 }
 function defaultCrochetRounds(type){
@@ -234,7 +234,9 @@ function crochetPhysicalDimensions(part){
  const rounds=chartConstructionRounds(part),maxStitches=Math.max(1,...rounds.map(r=>r.stitches));
  const stitchGauge=Math.max(4,Math.min(60,Number(part.stitchGauge)||13));
  const rowGauge=Math.max(4,Math.min(60,Number(part.rowGauge)||14));
- return {radius:maxStitches/(2*Math.PI*stitchGauge),height:Math.max(1,rounds.length)/rowGauge,stitchGauge,rowGauge};
+ const shapeFactors={sphere:[.69,.69,.69],capsule:[.78,.92,.78],cone:[.78,.92,.78],cylinder:[.57,.82,.57],box:[.72,.66,.72],wing:[.9,.105,.446],tentacle:[.34,1.12,.34]};
+ const factors=shapeFactors[part.type]||shapeFactors.sphere,radius=maxStitches/(2*Math.PI*stitchGauge),height=Math.max(1,rounds.length)/rowGauge;
+ return {radius,height,scaleX:radius/factors[0],scaleY:height/(2*factors[1]),scaleZ:radius/factors[2],stitchGauge,rowGauge};
 }
 function crochetPatternText(part){
  const topology=crochetRoundTopology(part);
@@ -339,7 +341,7 @@ function buildGeometry(p){
  }else{
   g=new THREE.SphereGeometry(1,64,48);
   const pos=g.attributes.position,dimensions=crochetPhysicalDimensions(p);
-  for(let i=0;i<pos.count;i++){const rawX=pos.getX(i),rawY=pos.getY(i),rawZ=pos.getZ(i),v=crochetPoint(rawX,rawY,rawZ,p.type);if(p.type==='wing'){const profile=crochetProfileRadius(p,rawX);v.y*=profile;v.z*=profile}else{const profile=crochetProfileRadius(p,rawY),base=Math.sqrt(Math.max(.001,1-rawY*rawY));v.x*=profile/Math.max(.001,base);v.z*=profile/Math.max(.001,base)}v.x*=dimensions.radius;v.y*=dimensions.height/2;v.z*=dimensions.radius;pos.setXYZ(i,v.x,v.y,v.z)}
+  for(let i=0;i<pos.count;i++){const rawX=pos.getX(i),rawY=pos.getY(i),rawZ=pos.getZ(i),v=crochetPoint(rawX,rawY,rawZ,p.type);if(p.type==='wing'){const profile=crochetProfileRadius(p,rawX);v.y*=profile;v.z*=profile}else{const profile=crochetProfileRadius(p,rawY),base=Math.sqrt(Math.max(.001,1-rawY*rawY));v.x*=profile/Math.max(.001,base);v.z*=profile/Math.max(.001,base)}v.x*=dimensions.scaleX;v.y*=dimensions.scaleY;v.z*=dimensions.scaleZ;pos.setXYZ(i,v.x,v.y,v.z)}
   g.computeVertexNormals();
  }
  const baseColor=new THREE.Color(p.color).lerp(new THREE.Color('#000000'),.13);
