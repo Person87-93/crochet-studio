@@ -511,7 +511,8 @@ function crochetPatternText(part){
   const shaping=[];
   if(row.increases)shaping.push(row.increases+' increase'+(row.increases===1?'':'s'));
   if(row.decreases)shaping.push(row.decreases+' decrease'+(row.decreases===1?'':'s'));
-  const details=shaping.length?'  |  '+shaping.join(', ')+' across '+row.baseCount+' base stitches':'';
+  const chartRow=chart?.cells?.[row.round-1],mapping=Array.isArray(chartRow)?chartRowAudit(chartRow,row.baseCount):null;
+  const details='  |  '+row.baseCount+' base → '+row.stitchCount+' top'+(shaping.length?' · '+shaping.join(', '):'')+(mapping?.ignored?' · '+mapping.ignored+' chart symbols unused':'')+(mapping?.unmarked?' · '+mapping.unmarked+' positions default sc':'');
   return 'R'+row.round+': '+row.stitchCount+' sts  |  '+describe(row)+details;
  }).join(String.fromCharCode(10));
 }
