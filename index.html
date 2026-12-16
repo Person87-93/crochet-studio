@@ -178,7 +178,7 @@ function crochetProfileRadius(part,coordinate){
  return Math.sqrt(count/max);
 }
 function crochetPatternText(part){
- const rounds=ensureCrochetRounds(part);
+ const rounds=chartConstructionRounds(part),chart=savedCharts.find(c=>c.id===part.chartId),hasChart=!!chart?.cells?.length;
  return rounds.map((r,i)=>{
   const previous=i?rounds[i-1].stitches:null,delta=previous===null?null:r.stitches-previous;
   let change='starting round';
@@ -192,10 +192,11 @@ function crochetPatternText(part){
    if(Number.isInteger(groups)&&plain>=0){const repeat=(plain?plain+' sc, ':'')+'dec';change='('+repeat+') repeat '+decreases+' times'}
    else change='distribute '+decreases+' decreases as evenly as possible across '+previous+' stitches';
   }
-  if(r.operation==='increase'&&delta!==null&&delta<=0)change+=' [check: marked increase, but stitch count did not rise]';
-  if(r.operation==='decrease'&&delta!==null&&delta>=0)change+=' [check: marked decrease, but stitch count did not fall]';
-  if(r.operation==='even'&&delta!==null&&delta!==0)change+=' [check: marked even, but stitch count changed]';
-  return 'R'+r.round+': '+r.stitches+' sc  |  '+change;
+  const chartRow=hasChart?(chart.cells[i]||[]):[];
+  const mix={};chartRow.forEach(cell=>{if(cell?.stitch)mix[cell.stitch]=(mix[cell.stitch]||0)+1});
+  const chartSummary=Object.entries(mix).map(([stitch,count])=>count+' '+stitch).join(', ');
+  if(chartSummary)change+=' | chart stitches: '+chartSummary;
+  return 'R'+r.round+': '+r.stitches+' stitches  |  '+change;
  }).join(String.fromCharCode(10));
 }
 function renderCrochetRounds(){
