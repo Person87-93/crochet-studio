@@ -173,8 +173,8 @@ function crochetRoundLayout(previousCount,targetCount,chartRow){
  }else{
   const delta=target-baseCount;
   if(delta>0){
-   const count=Math.min(delta,baseCount);
-   for(let i=0;i<baseCount;i++)if(Math.floor((i+1)*count/baseCount)>Math.floor(i*count/baseCount))operations[i]={stitch:'inc'};
+   const count=delta;
+   for(let i=0;i<baseCount;i++){const extra=Math.floor((i+1)*count/baseCount)-Math.floor(i*count/baseCount);if(extra>0)operations[i]={stitch:'inc',extraCount:extra}};
   }else if(delta<0){
    const count=Math.min(-delta,Math.floor(baseCount/2));
    for(let j=0;j<count;j++){
@@ -183,7 +183,7 @@ function crochetRoundLayout(previousCount,targetCount,chartRow){
     if(start<=baseCount-2)operations[start]={stitch:'dec'};
    }
   }
-  mapped.forEach((cell,i)=>{if(cell){const shape=operations[i]?.stitch;operations[i]={...cell,stitch:shape==='inc'||shape==='dec'?shape:cell.stitch}}});
+  mapped.forEach((cell,i)=>{if(cell){const shape=operations[i]?.stitch,extraCount=operations[i]?.extraCount;operations[i]={...cell,stitch:shape==='inc'||shape==='dec'?shape:cell.stitch,...(extraCount?{extraCount}:{})}}});
  }
  const stitches=[];let base=0,top=0,increases=0,decreases=0;
  while(base<baseCount){
@@ -192,8 +192,9 @@ function crochetRoundLayout(previousCount,targetCount,chartRow){
    stitches.push({baseIndices:[base,base+1],topIndex:top++,stitch:'dec',color});
    base+=2;decreases++;
   }else if(kind==='inc'){
-   for(let branch=0;branch<2;branch++)stitches.push({baseIndices:[base],topIndex:top++,stitch:'inc',color,branch});
-   base++;increases++;
+   const branches=Math.max(2,Math.min(240,1+Math.round(Number(cell?.extraCount)||1)));
+   for(let branch=0;branch<branches;branch++)stitches.push({baseIndices:[base],topIndex:top++,stitch:'inc',color,branch});
+   base++;increases+=branches-1;
   }else{
    stitches.push({baseIndices:[base],topIndex:top++,stitch:valid.includes(kind)?kind:'sc',color});
    base++;
