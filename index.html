@@ -218,6 +218,8 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  const chartRows=Array.isArray(linkedChart?.cells)?linkedChart.cells:[];
  const effectiveRounds=chartConstructionRounds(part);
  const hasChart=chartRows.some(row=>Array.isArray(row)&&row.some(cell=>cell?.stitch));
+ const yarnPath=[],pathColors=[];
+ let previousRowColor=null;
  for(let row=1;row<=rows;row++){
   const phi=row*step,ring=Math.max(.1,Math.sin(phi));
   const chartIndex=hasChart?Math.min(chartRows.length-1,Math.floor((row-1)/rows*chartRows.length)):-1;
@@ -226,7 +228,6 @@ function buildCrochetRows(type,color,group,selected,partId,part){
   const dominant=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0]?.[0];
   const rowColor=chartPalette.find(y=>y.id===dominant)?.hex||color;
   const threadColor=new THREE.Color(rowColor).lerp(new THREE.Color('#ffffff'),.09);
-  const threadMat=new THREE.MeshStandardMaterial({color:threadColor,roughness:1,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.1:0});
   const roundIndex=hasChart?Math.min(effectiveRounds.length-1,Math.floor((row-1)/rows*effectiveRounds.length)):-1;
   const baseline=ensureCrochetRounds(part)[roundIndex]?.stitches||36;
   const roundData=roundIndex>=0?effectiveRounds[roundIndex]:null;
@@ -244,38 +245,49 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    const height={sl:-.10,sc:0,hdc:.12,dc:.25,ch:.18,inc:.04,dec:-.04}[stitch]??0;
    const topPhi=defaultTopPhi-height*step;
    const lift=(p,amount=thickness*.72)=>p.addScaledVector(p.clone().normalize(),amount);
-   const p0=crochetSurface(start,basePhi,type,part);
-   const p4=crochetSurface(start+span,basePhi,type,part);
+   const p0=crochetSurface(start,basePhi,type,part),p4=crochetSurface(start+span,basePhi,type,part);
    if(col===0)points.push(lift(p0));
    if(stitch==='inc'){
     const half=span*.5;
     for(let n=0;n<2;n++){
      const a=start+n*half,b=a+half;
-     points.push(
-      lift(crochetSurface(a+half*.16,topPhi,type,part)),
-      lift(crochetSurface(a+half*.5,topPhi-step*.07,type,part),thickness*.88),
-      lift(crochetSurface(a+half*.84,topPhi,type,part)),
-      lift(crochetSurface(b,basePhi,type,part))
-     );
+     points.push(lift(crochetSurface(a+half*.16,topPhi,type,part)),lift(crochetSurface(a+half*.5,topPhi-step*.07,type,part),thickness*.88),lift(crochetSurface(a+half*.84,topPhi,type,part)),lift(crochetSurface(b,basePhi,type,part)));
     }
    }else if(stitch==='ch'){
     points.push(lift(crochetSurface(start+span*.2,topPhi,type,part),thickness*.9),lift(crochetSurface(start+span*.5,topPhi-step*.12,type,part),thickness*1.15),lift(crochetSurface(start+span*.8,topPhi,type,part),thickness*.9),lift(p4));
    }else if(stitch==='dec'){
     points.push(lift(crochetSurface(start+span*.32,topPhi+step*.06,type,part)),lift(crochetSurface(start+span*.5,topPhi-step*.02,type,part),thickness*.82),lift(crochetSurface(start+span*.68,topPhi+step*.06,type,part)),lift(p4));
    }else{
-    points.push(
-     lift(crochetSurface(start+span*.2,topPhi,type,part)),
-     lift(crochetSurface(start+span*.5,topPhi-step*.09,type,part),thickness*(stitch==='sl'?.55:stitch==='dc'?1.05:.82)),
-     lift(crochetSurface(start+span*.8,topPhi,type,part)),
-     lift(p4)
-    );
+    points.push(lift(crochetSurface(start+span*.2,topPhi,type,part)),lift(crochetSurface(start+span*.5,topPhi-step*.09,type,part),thickness*(stitch==='sl'?.55:stitch==='dc'?1.05:.82)),lift(crochetSurface(start+span*.8,topPhi,type,part)),lift(p4));
    }
   }
-  if(points.length>3){
-   const curve=new THREE.CatmullRomCurve3(points,true,'centripetal',.04);
-   const yarn=new THREE.Mesh(new THREE.TubeGeometry(curve,count*7,thickness,4,true),threadMat);
-   yarn.userData.partId=partId;yarn.userData.chartRow=chartIndex;yarn.renderOrder=1;group.add(yarn);
+  if(points.length){
+   if(yarnPath.length){
+    const previous=yarnPath[yarnPath.length-1],next=points[0],bridge=previous.clone().lerp(next,.5);
+    bridge.addScaledVector(bridge.clone().normalize(),thickness*.42);
+    yarnPath.push(bridge);pathColors.push(previousRowColor.clone().lerp(threadColor,.5));
+   }
+   points.forEach(point=>{yarnPath.push(point);pathColors.push(threadColor.clone())});
+   previousRowColor=threadColor.clone();
   }
+ }
+ if(yarnPath.length>3){
+  const curve=new THREE.CatmullRomCurve3(yarnPath,false,'centripetal',.08);
+  const radialSegments=6,tubularSegments=Math.max(160,yarnPath.length*5);
+  const geometry=new THREE.TubeGeometry(curve,tubularSegments,thickness,radialSegments,false);
+  const colors=new Float32Array(geometry.attributes.position.count*3);
+  for(let ring=0;ring<=tubularSegments;ring++){
+   const scaled=ring/tubularSegments*(pathColors.length-1),a=Math.min(pathColors.length-1,Math.floor(scaled)),b=Math.min(pathColors.length-1,a+1);
+   const tint=pathColors[a].clone().lerp(pathColors[b],scaled-a);
+   for(let side=0;side<=radialSegments;side++){
+    const offset=(ring*(radialSegments+1)+side)*3;
+    colors[offset]=tint.r;colors[offset+1]=tint.g;colors[offset+2]=tint.b;
+   }
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  const threadMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.1:0});
+  const yarn=new THREE.Mesh(geometry,threadMat);
+  yarn.userData.partId=partId;yarn.userData.continuousYarnPath=true;yarn.userData.chartDriven=hasChart;yarn.renderOrder=1;group.add(yarn);
  }
 }
 function buildGeometry(p){
