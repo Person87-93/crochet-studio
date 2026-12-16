@@ -543,8 +543,15 @@ function crochetValidateTopology(part){
    if(stitch.topIndex!==expectedTop)issues.push('R'+row.round+' stitch '+(index+1)+': top index is not sequential.');
    if(stitch.baseIndices[0]!==expectedBase)issues.push('R'+row.round+' stitch '+(index+1)+': base coverage skips or overlaps a stitch.');
    if(stitch.stitch==='dec'&&stitch.baseIndices.length!==2)issues.push('R'+row.round+' stitch '+(index+1)+': decrease does not consume exactly two bases.');
-   if(stitch.stitch!=='dec'&&stitch.baseIndices.length!==1)issues.push('R'+row.round+' stitch '+(index+1)+': non-decrease uses multiple bases.');
-   expectedBase+=stitch.baseIndices.length;expectedTop++;
+   if(stitch.stitch==='inc'){
+    if(stitch.baseIndices.length!==1)issues.push('R'+row.round+' stitch '+(index+1)+': increase must use one base.');
+    const next=row.stitches[index+1],lastBranch=!next||next.stitch!=='inc'||next.baseIndices[0]!==expectedBase;
+    if(lastBranch)expectedBase++;
+   }else{
+    if(stitch.baseIndices.length!==1&&stitch.stitch!=='dec')issues.push('R'+row.round+' stitch '+(index+1)+': ordinary stitch uses multiple bases.');
+    expectedBase+=stitch.baseIndices.length;
+   }
+   expectedTop++;
   });
   if(expectedBase!==row.baseCount)issues.push('R'+row.round+': consumed '+expectedBase+' of '+row.baseCount+' base stitches.');
   if(expectedTop!==row.stitchCount)issues.push('R'+row.round+': generated top count does not match its stitch total.');
