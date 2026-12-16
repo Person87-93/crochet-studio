@@ -473,7 +473,8 @@ function chartConstructionRounds(part){
 function crochetProfileRadius(part,coordinate){
  const rounds=chartConstructionRounds(part),max=Math.max(1,...rounds.map(r=>r.stitches));
  const angle=Math.acos(Math.max(-1,Math.min(1,Number(coordinate)||0)));
- const t=Math.max(0,Math.min(rounds.length-1,angle/Math.PI*(rounds.length-1)));
+ const firstCenter=Math.PI/(2*rounds.length),span=Math.max(0,Math.PI-2*firstCenter);
+ const t=span>1e-9?Math.max(0,Math.min(rounds.length-1,(angle-firstCenter)/span*(rounds.length-1))):0;
  const a=Math.floor(t),b=Math.min(rounds.length-1,a+1),mix=t-a;
  const count=rounds[a].stitches*(1-mix)+rounds[b].stitches*mix;
  return count/max;
@@ -621,11 +622,11 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  const chartPalette=Array.isArray(linkedChart?.yarns)?linkedChart.yarns:yarns;
  const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[];
  let previousRowColor=null;
- const rows=topology.length,step=Math.PI/(rows+1);
+ const rows=topology.length,step=Math.PI/Math.max(1,rows);
  const lift=(point,amount)=>point.addScaledVector(point.clone().normalize(),amount);
  const pointAt=(theta,phi,amount)=>lift(crochetSurface(theta,phi,type,part),amount);
  for(let rowIndex=0;rowIndex<rows;rowIndex++){
-  const row=topology[rowIndex],phi=(rowIndex+1)*step;
+  const row=topology[rowIndex],phi=(rowIndex+.5)*step;
   const basePhi=Math.max(.015,phi-step*.56),topPhi=Math.min(Math.PI-.015,phi+step*.12);
   const baseOffset=rowIndex%2?0:.5,topOffset=rowIndex%2?.5:0;
   const rowGraph=[];
