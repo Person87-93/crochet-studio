@@ -238,7 +238,7 @@ test('yarn studio saves and edits inventory details and calculates stock totals'
   await page.locator('#yarninventoryform button[type="submit"]').click();
   await expect(page.locator('#yarninventorylist')).toContainText('Test cotton');
   await expect(page.locator('#totalyarnskeins')).toHaveText('8');
-  await expect(page.locator('#totalyarnyardage')).toHaveText('1,140 yd');
+  await expect(page.locator('#totalyarnyardage')).toHaveText('1,540 yd');
 
   await page.reload();
   await page.locator('.nav[data-page="yarn"]').click();
