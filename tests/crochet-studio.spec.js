@@ -648,3 +648,52 @@ test('custom stitch names remain visible in 3D rounds and exported stitch graphs
     customAbbr: 'ebn'
   });
 });
+
+
+test('full workspace backup restores all saved data sections', async ({ page }) => {
+  const backup = {
+    format: 'crochet-studio-workspace',
+    version: 1,
+    exportedAt: '2026-12-17T12:00:00.000Z',
+    data: {
+      crochetStudioProjects: [{ id: 'backup-project', name: 'Restored project', components: [] }],
+      crochetStudioYarns: [{ id: 'backup-yarn', name: 'Restored yarn', hex: '#879a80', brand: 'Test', weight: 'dk', yardage: 120, skeins: 2, hook: 4 }],
+      crochetStudioChart: { rows: 1, cols: 1, cells: [[{ stitch: 'sc', yarn: 'backup-yarn' }]] },
+      crochetStudioSavedCharts: [{ id: 'backup-chart', name: 'Restored chart', rows: 1, cols: 1, cells: [[{ stitch: 'sc' }]], yarns: [] }],
+      crochetStudio3DModels: { personal: { name: 'Restored model', parts: [] } },
+      crochetStudioCustomStitches: [{ id: 'backup-stitch', name: 'Restored stitch', abbr: 'rs', symbol: 'R', base: 'sc', notes: 'Backup test' }],
+      crochetStudioWrittenPatterns: [{ id: 'backup-pattern', name: 'Restored pattern', level: 'Beginner', hook: 5, materials: '', instructions: 'Round 1: 6 sc', notes: '' }]
+    }
+  };
+  await page.goto('/');
+  await page.locator('.nav[data-page="settings"]').click();
+  await expect(page.locator('#exportworkspace')).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#exportworkspace').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/crochet-studio-workspace-backup-.*\.json/);
+
+  await page.evaluate(() => localStorage.clear());
+  page.on('dialog', dialog => dialog.accept());
+  const reloadPromise = page.waitForEvent('load');
+  await page.locator('#importworkspacefile').setInputFiles({
+    name: 'workspace-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup))
+  });
+  await reloadPromise;
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('crochetStudioProjects') || '[]')[0]?.name)).toBe('Restored project');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('crochetStudioWrittenPatterns') || '[]')[0]?.name)).toBe('Restored pattern');
+});
+
+test('invalid workspace backup is rejected without replacing existing data', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('crochetStudioProjects', JSON.stringify([{ id: 'keep', name: 'Keep this project', components: [] }])));
+  await page.locator('.nav[data-page="settings"]').click();
+  await page.locator('#importworkspacefile').setInputFiles({
+    name: 'invalid-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'not-a-workspace', version: 1, data: {} }))
+  });
+  await expect(page.locator('#workspacebackupstatus')).toContainText('not a supported Crochet Studio workspace backup');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('crochetStudioProjects') || '[]')[0]?.name)).toBe('Keep this project');
+});
