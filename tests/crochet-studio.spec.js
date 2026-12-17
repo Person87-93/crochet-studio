@@ -13,7 +13,7 @@ test('page metadata and favicon are present and reachable', async ({ page }) => 
   );
 
   const faviconPath = await page.locator('link[rel="icon"]').getAttribute('href');
-  expect(faviconPath).toMatch(/favicon\\.svg$/);
+  expect(faviconPath.endsWith('favicon.svg')).toBeTruthy();
   const faviconResponse = await page.request.get(new URL(faviconPath, page.url()).toString());
   expect(faviconResponse.ok()).toBeTruthy();
 });
