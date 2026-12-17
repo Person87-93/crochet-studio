@@ -112,6 +112,18 @@ test('workspace sections do not cause page-level horizontal overflow on mobile',
         dimensions.scrollWidth,
         `${destination} should not create page-level horizontal scrolling at ${width}px`
       ).toBeLessThanOrEqual(dimensions.clientWidth);
+      if (destination === 'designer2d') {
+        const chartPanel = page.locator('#stitchgrid').locator('xpath=..');
+        const chartSize = await chartPanel.evaluate((element) => ({
+          overflow: getComputedStyle(element).overflowX,
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth
+        }));
+        expect(chartSize.overflow).toBe('auto');
+        expect(chartSize.scrollWidth).toBeGreaterThan(chartSize.clientWidth);
+        await chartPanel.evaluate((element) => { element.scrollLeft = 100; });
+        await expect.poll(() => chartPanel.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+      }
     }
   }
 });
