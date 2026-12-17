@@ -85,6 +85,32 @@ test('form controls across design tools have accessible names', async ({ page })
   expect(unnamedControls).toEqual([]);
 });
 
+test('workspace sections do not cause page-level horizontal overflow on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const destinations = [
+    'dashboard',
+    'projects',
+    'yarn',
+    'designer3d',
+    'designer2d',
+    'stitches',
+    'patterns',
+    'settings'
+  ];
+
+  for (const destination of destinations) {
+    await page.locator(`.nav[data-page="${destination}"]`).click();
+    const dimensions = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth
+    }));
+    expect(
+      dimensions.scrollWidth,
+      `${destination} should not create page-level horizontal scrolling`
+    ).toBeLessThanOrEqual(dimensions.clientWidth);
+  }
+});
+
 test('new projects save and remain available after refresh', async ({ page }) => {
   const projectName = 'Playwright persistence test project';
 
