@@ -674,13 +674,14 @@ test('full workspace backup restores all saved data sections', async ({ page }) 
   expect(download.suggestedFilename()).toMatch(/crochet-studio-workspace-backup-.*\.json/);
 
   await page.evaluate(() => localStorage.clear());
+  page.on('dialog', dialog => dialog.accept());
+  const reloadPromise = page.waitForEvent('load');
   await page.locator('#importworkspacefile').setInputFiles({
     name: 'workspace-backup.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(backup))
   });
-  page.once('dialog', dialog => dialog.accept());
-  await expect(page.locator('#workspacebackupstatus')).toContainText('restore failed', { timeout: 1000 }).catch(() => {});
+  await reloadPromise;
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('crochetStudioProjects') || '[]')[0]?.name)).toBe('Restored project');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('crochetStudioWrittenPatterns') || '[]')[0]?.name)).toBe('Restored pattern');
 });
