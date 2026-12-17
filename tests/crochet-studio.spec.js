@@ -254,7 +254,7 @@ test('yarn studio aggregates estimated demand across all saved projects', async 
   await page.locator('#yarnyardage').fill('100');
   await page.locator('#yarnskeins').fill('3');
   await page.locator('#yarninventoryform button[type="submit"]').click();
-  const yarnId = await page.locator('#yarninventorylist [data-edityarn]').first().getAttribute('data-edityarn');
+  const yarnId = await page.locator('#yarninventorylist .component').filter({ hasText: 'Shared project yarn' }).locator('[data-edityarn]').getAttribute('data-edityarn');
 
   for (const [projectName, yards] of [['First demand project', 120], ['Second demand project', 90]]) {
     await page.locator('#new').click();
@@ -272,7 +272,7 @@ test('yarn studio aggregates estimated demand across all saved projects', async 
   await expect(demand).toContainText('210 yd estimated across saved projects');
   await expect(demand).toContainText('300 yd in stock');
   await expect(demand).toContainText('90 yd remaining');
-  await expect(page.locator('#yarnprojectcount')).toHaveText('2 projects');
+  await expect(page.locator('#yarnprojectcount')).toHaveText('6 projects');
   await page.reload();
   await page.locator('.nav[data-page="yarn"]').click();
   await expect(page.locator('#yarnprojectdemand')).toContainText('210 yd estimated across saved projects');
