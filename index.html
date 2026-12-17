@@ -964,18 +964,18 @@ if(stitchPage&&!$('customStitchPanel')) stitchPage.insertAdjacentHTML('beforeend
 yarns=yarns.map(y=>({...y,brand:y.brand||'',weight:y.weight||'worsted',yardage:Number.isFinite(Number(y.yardage))?Number(y.yardage):200,skeins:Number.isFinite(Number(y.skeins))?Number(y.skeins):1,hook:Number.isFinite(Number(y.hook))?Number(y.hook):5}));
 function renderYarns(){
  const palette=$('yarnpalette');
- palette.innerHTML=yarns.map(y=>'<div class="swatch '+(y.id===activeYarn?'selected':'')+'" style="position:relative"><button class="swatchpick" data-yarn="'+esc(y.id)+'" style="border:0;background:transparent;color:inherit;width:100%;padding:0;text-align:left"><i style="background:'+esc(y.hex)+'"></i>'+esc(y.name)+'</button><button class="remove-yarn" data-removeyarn="'+esc(y.id)+'" aria-label="Remove '+esc(y.name)+'">×</button></div>').join('')||'<div class="empty-components">add a yarn color to start your palette.</div>';
- $('palettecount').textContent=yarns.length+' colors';
- $('chartcolor').innerHTML=yarns.map(y=>'<option value="'+esc(y.id)+'">'+esc(y.name)+'</option>').join('');
+ if(palette)palette.innerHTML=yarns.map(y=>'<div class="swatch '+(y.id===activeYarn?'selected':'')+'" style="position:relative"><button class="swatchpick" data-yarn="'+esc(y.id)+'" style="border:0;background:transparent;color:inherit;width:100%;padding:0;text-align:left"><i style="background:'+esc(y.hex)+'"></i>'+esc(y.name)+'</button><button class="remove-yarn" data-removeyarn="'+esc(y.id)+'" aria-label="Remove '+esc(y.name)+'">×</button></div>').join('')||'<div class="empty-components">add a yarn color to start your palette.</div>';
+ if($('palettecount'))$('palettecount').textContent=yarns.length+' colors';
+ if($('chartcolor'))$('chartcolor').innerHTML=yarns.map(y=>'<option value="'+esc(y.id)+'">'+esc(y.name)+'</option>').join('');
  if(!yarns.some(y=>y.id===activeYarn))activeYarn=yarns[0]?.id||'';
- $('chartcolor').value=activeYarn;
- $('activecolor').textContent=yarns.find(y=>y.id===activeYarn)?.name||'None';
- $('yarnstockcount').textContent=yarns.reduce((n,y)=>n+y.skeins,0)+' skeins';
- $('totalyarnskeins').textContent=yarns.reduce((n,y)=>n+y.skeins,0);
- $('totalyarnyardage').textContent=yarns.reduce((n,y)=>n+y.skeins*y.yardage,0).toLocaleString()+' yd';
- $('totalyarntypes').textContent=new Set(yarns.map(y=>y.weight)).size;
- $('yarninventorylist').innerHTML=yarns.map(y=>'<div class="component"><span class="component-icon" style="background:'+esc(y.hex)+'">🧶</span><div class="component-main"><strong>'+esc(y.name)+' · '+esc(y.weight)+'</strong><small>'+esc(y.brand||'No brand entered')+' · '+y.skeins+' skeins · '+(y.skeins*y.yardage).toLocaleString()+' yd · '+y.hook+' mm hook</small></div><div class="component-actions"><button class="iconbtn" data-edityarn="'+esc(y.id)+'">Edit</button><button class="iconbtn" data-removeyarn="'+esc(y.id)+'" aria-label="Remove '+esc(y.name)+'">×</button></div></div>').join('')||'<div class="empty-components">your saved yarn inventory will appear here.</div>';
- document.querySelectorAll('[data-yarn]').forEach(b=>b.onclick=()=>{activeYarn=b.dataset.yarn;$('chartcolor').value=activeYarn;renderYarns();renderChart()});
+ if($('chartcolor'))$('chartcolor').value=activeYarn;
+ if($('activecolor'))$('activecolor').textContent=yarns.find(y=>y.id===activeYarn)?.name||'None';
+ if($('yarnstockcount'))$('yarnstockcount').textContent=yarns.reduce((n,y)=>n+y.skeins,0)+' skeins';
+ if($('totalyarnskeins'))$('totalyarnskeins').textContent=yarns.reduce((n,y)=>n+y.skeins,0);
+ if($('totalyarnyardage'))$('totalyarnyardage').textContent=yarns.reduce((n,y)=>n+y.skeins*y.yardage,0).toLocaleString()+' yd';
+ if($('totalyarntypes'))$('totalyarntypes').textContent=new Set(yarns.map(y=>y.weight)).size;
+ if($('yarninventorylist'))$('yarninventorylist').innerHTML=yarns.map(y=>'<div class="component"><span class="component-icon" style="background:'+esc(y.hex)+'">🧶</span><div class="component-main"><strong>'+esc(y.name)+' · '+esc(y.weight)+'</strong><small>'+esc(y.brand||'No brand entered')+' · '+y.skeins+' skeins · '+(y.skeins*y.yardage).toLocaleString()+' yd · '+y.hook+' mm hook</small></div><div class="component-actions"><button class="iconbtn" data-edityarn="'+esc(y.id)+'">Edit</button><button class="iconbtn" data-removeyarn="'+esc(y.id)+'" aria-label="Remove '+esc(y.name)+'">×</button></div></div>').join('')||'<div class="empty-components">your saved yarn inventory will appear here.</div>';
+ document.querySelectorAll('[data-yarn]').forEach(b=>b.onclick=()=>{activeYarn=b.dataset.yarn;if($('chartcolor'))$('chartcolor').value=activeYarn;renderYarns();renderChart()});
  document.querySelectorAll('[data-removeyarn]').forEach(b=>b.onclick=()=>{if(yarns.length===1){alert('keep at least one yarn color in your palette.');return}yarns=yarns.filter(y=>y.id!==b.dataset.removeyarn);if(activeYarn===b.dataset.removeyarn)activeYarn=yarns[0].id;saveYarns();renderYarns();renderChart()});
  document.querySelectorAll('[data-edityarn]').forEach(b=>b.onclick=()=>{const y=yarns.find(item=>item.id===b.dataset.edityarn);if(!y)return;$('yarnname').value=y.name;$('yarnbrand').value=y.brand;$('yarnhex').value=y.hex;$('yarnweight').value=y.weight;$('yarnyardage').value=y.yardage;$('yarnskeins').value=y.skeins;$('yarnhook').value=y.hook;$('yarninventoryform').dataset.editing=y.id;$('yarninventoryform').querySelector('button[type=submit]').textContent='Save changes';$('yarnname').focus()});
 }
