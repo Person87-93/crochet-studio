@@ -209,9 +209,11 @@ test('3D editor creates a part, edits transforms, orbits the camera, and persist
   const bounds = await canvas.boundingBox();
   expect(bounds).not.toBeNull();
 
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  const orbitX = bounds.x + bounds.width * 0.85;
+  const orbitY = bounds.y + bounds.height * 0.85;
+  await page.mouse.move(orbitX, orbitY);
   await page.mouse.down();
-  await page.mouse.move(bounds.x + bounds.width / 2 + 110, bounds.y + bounds.height / 2 + 55, { steps: 8 });
+  await page.mouse.move(orbitX + 110, orbitY + 55, { steps: 8 });
   await page.mouse.up();
 
   await expect.poll(async () => {
@@ -358,4 +360,27 @@ test('personal stitch definitions become reusable 2D chart symbols and retain 3D
   await page.locator('#writtenpatternchart').selectOption({ label: 'Custom symbol chart' });
   await page.locator('#insertchartpattern').click();
   await expect(page.locator('#writtenpatterninstructions')).toHaveValue(/Test bobble stitch \(bob\)/);
+});
+
+
+test('3D designer includes organic crochet body forms and uses distinct profiles', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
+  await expect(page.locator('#parttype option[value="egg"]')).toHaveCount(1);
+  await expect(page.locator('#parttype option[value="pear"]')).toHaveCount(1);
+  await expect(page.locator('#parttype option[value="bean"]')).toHaveCount(1);
+
+  const profiles = await page.evaluate(() => ({
+    egg: crochetPoint(0, 1, 0, 'egg').toArray(),
+    pear: crochetPoint(0, 1, 0, 'pear').toArray(),
+    bean: crochetPoint(0, 0, 1, 'bean').toArray(),
+    sphere: crochetPoint(0, 1, 0, 'sphere').toArray()
+  }));
+  expect(profiles.egg[1]).toBeGreaterThan(profiles.sphere[1]);
+  expect(profiles.pear[1]).toBeGreaterThan(profiles.sphere[1]);
+  expect(profiles.bean[0]).toBeGreaterThan(0.1);
+
+  const pearRounds = await page.evaluate(() => defaultCrochetRounds('pear'));
+  expect(pearRounds.length).toBeGreaterThan(10);
+  expect(pearRounds.some((round, index) => index > 0 && round.stitches > pearRounds[index - 1].stitches)).toBe(true);
 });
