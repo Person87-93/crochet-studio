@@ -5,6 +5,41 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveTitle('Crochet Studio');
 });
 
+
+test('page metadata and favicon are present and reachable', async ({ page }) => {
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    /crochet projects/i
+  );
+
+  const faviconPath = await page.locator('link[rel="icon"]').getAttribute('href');
+  expect(faviconPath).toMatch(/favicon\\.svg$/);
+  const faviconResponse = await page.request.get(new URL(faviconPath, page.url()).toString());
+  expect(faviconResponse.ok()).toBeTruthy();
+});
+
+test('3D editor shows a graceful fallback when WebGL is unavailable', async ({ page }) => {
+  const consoleErrors = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+
+  await page.addInitScript(() => {
+    const nativeGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (['webgl2', 'webgl', 'experimental-webgl'].includes(type)) return null;
+      return nativeGetContext.call(this, type, ...args);
+    };
+  });
+
+  await page.reload();
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect(page.locator('#threecanvas .three-renderer-fallback')).toContainText(
+    '3D preview is unavailable'
+  );
+  expect(consoleErrors).toEqual([]);
+});
+
 test('all primary navigation destinations open', async ({ page }) => {
   const destinations = [
     'dashboard',
