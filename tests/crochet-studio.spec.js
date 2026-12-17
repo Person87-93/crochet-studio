@@ -427,3 +427,52 @@ test('organic profile controls adjust and persist a selected part silhouette', a
   await expect(page.locator('#profilecurverow')).toBeVisible();
   await expect(page.locator('#profilebellyrow')).toBeHidden();
 });
+
+
+test('3D parts can attach to a parent and follow its transform', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Assembly body');
+  await page.locator('#parttype').selectOption('pear');
+  await page.locator('#addpart').click();
+  await page.locator('#partname').fill('Assembly head');
+  await page.locator('#parttype').selectOption('egg');
+  await page.locator('#addpart').click();
+
+  const before = await page.evaluate(() => {
+    const head = threeRoot.getObjectByProperty('userData.partId', activeModel.parts[1].id);
+    const pos = new THREE.Vector3();
+    head.getWorldPosition(pos);
+    return pos.toArray();
+  });
+  await page.locator('#partparent').selectOption({ label: 'Assembly body' });
+  const attached = await page.evaluate(() => {
+    const head = activeModel.parts.find(p => p.name === 'Assembly head');
+    const body = activeModel.parts.find(p => p.name === 'Assembly body');
+    const headGroup = threeRoot.getObjectByProperty('userData.partId', head.id);
+    const bodyGroup = threeRoot.getObjectByProperty('userData.partId', body.id);
+    const pos = new THREE.Vector3();
+    headGroup.getWorldPosition(pos);
+    return { parentId: head.parentPartId, bodyId: body.id, parentObject: headGroup.parent.userData.partId, world: pos.toArray() };
+  });
+  expect(attached.parentId).toBe(attached.bodyId);
+  expect(attached.parentObject).toBe(attached.bodyId);
+  attached.world.forEach((value, index) => expect(value).toBeCloseTo(before[index], 4));
+
+  await page.evaluate(() => {
+    const body = activeModel.parts.find(p => p.name === 'Assembly body');
+    body.x += 0.8;
+    render3D();
+    persistModels();
+  });
+  const moved = await page.evaluate(() => {
+    const head = activeModel.parts.find(p => p.name === 'Assembly head');
+    const headGroup = threeRoot.getObjectByProperty('userData.partId', head.id);
+    const pos = new THREE.Vector3();
+    headGroup.getWorldPosition(pos);
+    return pos.toArray();
+  });
+  expect(moved[0]).toBeCloseTo(attached.world[0] + 0.8, 3);
+  await expect(page.locator('#partparent option[value=""]')).toHaveText(/No parent/);
+});
