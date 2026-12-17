@@ -282,3 +282,27 @@ test('written pattern drafts save, edit, export, and persist', async ({ page }) 
   await page.locator('#savewrittenpattern').click();
   await expect(page.locator('#writtenpatternlist')).toContainText('Edited woodland creature');
 });
+
+test('project components compare estimated yarn use against saved inventory', async ({ page }) => {
+  await page.locator('.nav[data-page="yarn"]').click();
+  await page.locator('#yarnname').fill('Project test yarn');
+  await page.locator('#yarnyardage').fill('100');
+  await page.locator('#yarnskeins').fill('2');
+  await page.locator('#yarninventoryform button[type="submit"]').click();
+
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Yarn estimate test creature');
+  await page.getByRole('button', { name: 'Save project' }).click();
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Main body');
+  await page.locator('#componentyarn').selectOption({ label: 'Project test yarn' });
+  await page.locator('#componentyardage').fill('250');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await expect(page.locator('#projectyarnusage')).toContainText('250 yd estimated');
+  await expect(page.locator('#projectyarnusage')).toContainText('50 yd short');
+  await page.reload();
+  await page.locator('.nav[data-page="projects"]').click();
+  await page.locator('#library').getByText('Yarn estimate test creature').click();
+  await expect(page.locator('#projectyarnusage')).toContainText('250 yd estimated');
+});
