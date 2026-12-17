@@ -679,8 +679,10 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  const lift=(point,amount)=>point.addScaledVector(point.clone().normalize(),amount);
  const pointAt=(theta,phi,amount)=>lift(crochetSurface(theta,phi,type,part),amount);
  for(let rowIndex=0;rowIndex<rows;rowIndex++){
-  const row=topology[rowIndex],phi=(rowIndex+.5)*step;
-  const basePhi=Math.max(.015,phi-step*.56),topPhi=Math.min(Math.PI-.015,phi+step*.12);
+  const row=topology[rowIndex];
+  // Build each round directly on the previous round's top line. This keeps
+  // the spiral continuous instead of leaving a latitude-sized gap between rows.
+  const basePhi=Math.max(.015,rowIndex*step),topPhi=Math.min(Math.PI-.015,(rowIndex+1)*step);
   const baseOffset=rowIndex%2?0:.5,topOffset=rowIndex%2?.5:0;
   const rowGraph=[];
   row.stitches.forEach(stitch=>{
@@ -694,23 +696,27 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    const firstBase=baseAngles[0]??rawTopTheta,lastBase=baseAngles[baseAngles.length-1]??firstBase;
    const midBase=(firstBase+lastBase)*.5,topTheta=unwrapNear(rawTopTheta,midBase);
    const startTheta=firstBase-baseSpan*.16,endTheta=lastBase+baseSpan*.16;
-   const loopHeight={sl:.12,sc:.72,hdc:1.12,dc:1.62,ch:1.3,inc:.72,dec:.42}[stitch.stitch]??.72;
+   // Stitch types change the loop profile subtly; exaggerated peaks read as beads.
+   const loopHeight={sl:.08,sc:.28,hdc:.38,dc:.5,ch:.42,inc:.3,dec:.2}[stitch.stitch]??.28;
    const tint=chartPalette.find(y=>y.id===stitch.color)?.hex||color;
    const threadColor=new THREE.Color(tint).lerp(new THREE.Color('#ffffff'),.06);
    const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
    const points=[
     pointAt(startTheta,basePhi,thickness*1.02),
-    pointAt(stemStart-topSpan*.16,basePhi+(topPhi-basePhi)*.48,thickness*1.05),
-    pointAt(topTheta-topSpan*.28,topPhi,thickness*1.08+hookLift*.2),
-    pointAt(topTheta,topPhi-step*.16,thickness*(2.05+loopHeight)+hookLift*.45),
-    pointAt(topTheta+topSpan*.28,topPhi,thickness*1.08+hookLift*.2),
-    pointAt(stemEnd+topSpan*.12,basePhi+(topPhi-basePhi)*.48,thickness*1.05),
+    pointAt(stemStart-topSpan*.16,basePhi+(topPhi-basePhi)*.42,thickness*1.04),
+    pointAt(topTheta-topSpan*.28,topPhi,thickness*1.04+hookLift*.12),
+    pointAt(topTheta,topPhi-step*.1,thickness*(1.42+loopHeight)+hookLift*.2),
+    pointAt(topTheta+topSpan*.28,topPhi,thickness*1.04+hookLift*.12),
+    pointAt(stemEnd+topSpan*.12,basePhi+(topPhi-basePhi)*.42,thickness*1.04),
     pointAt(endTheta,basePhi,thickness*1.02)
    ];
    if(yarnPath.length){
+    // Bridge neighboring stitches along the crochet surface, not through the
+    // center of the body. Unwrap the angle so the round seam takes the short path.
     const previous=yarnPath[yarnPath.length-1],next=points[0];
-    const bridge=previous.clone().lerp(next,.5);
-    bridge.addScaledVector(bridge.clone().normalize(),thickness*.12);
+    const previousTheta=lastBase+baseSpan*.16;
+    const bridgeTheta=unwrapNear(startTheta,previousTheta);
+    const bridge=pointAt((previousTheta+bridgeTheta)*.5,basePhi,thickness*1.03);
     yarnPath.push(bridge);pathColors.push(previousRowColor.clone().lerp(threadColor,.5));pathFixed.push(false);
    }
    points.forEach((point,index)=>{yarnPath.push(point);pathColors.push(threadColor.clone());pathFixed.push(index===0||index===6)});
