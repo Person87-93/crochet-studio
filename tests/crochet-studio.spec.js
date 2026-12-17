@@ -439,6 +439,7 @@ test('3D parts can attach to a parent and follow its transform', async ({ page }
   await page.locator('#partname').fill('Assembly head');
   await page.locator('#parttype').selectOption('egg');
   await page.locator('#addpart').click();
+  await page.locator('[data-menu-toggle="build"]').click();
 
   const before = await page.evaluate(() => {
     const head = findPartGroup(activeModel.parts[1].id);
@@ -487,8 +488,10 @@ test('a linked 2D chart can build matching 3D round counts from its full width',
 
   const chartId = await page.evaluate(() => savedCharts.find(c => c.name === 'Full width chart mapping').id);
   await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('[data-menu-toggle="build"]').click();
   await page.locator('#partname').fill('Chart mapped body');
   await page.locator('#addpart').click();
+  await page.locator('[data-menu-toggle="links"]').click();
   await page.locator('#partchartlink').selectOption(chartId);
   await expect(page.locator('#partchartinfo')).toContainText('current 3d start: 6 stitches');
   await expect(page.locator('#partchartinfo')).toContainText('chart symbols unused');
@@ -536,6 +539,7 @@ test('linking a project component automatically links its saved 2D chart and per
   await page.locator('#parttype').selectOption('wing');
   await page.locator('#addpart').click();
   await page.locator('#modelcomponent').selectOption(componentId);
+  await page.locator('[data-menu-toggle="links"]').click();
 
   await expect(page.locator('#partchartlink')).toHaveValue(chartId);
   await expect(page.locator('#partchartinfo')).toContainText('Dragon wing chart');
@@ -580,6 +584,7 @@ test('project component stitch plans can drive a linked 3D part', async ({ page 
   await page.locator('#partname').fill('Dragon body mesh');
   await page.locator('#addpart').click();
   await page.locator('#modelcomponent').selectOption(componentId);
+  await page.locator('[data-menu-toggle="links"]').click();
   await expect(page.locator('#synccomponentplan')).toBeEnabled();
   await page.locator('#synccomponentplan').click();
 
@@ -614,6 +619,7 @@ test('custom stitch names remain visible in 3D rounds and exported stitch graphs
   await page.locator('[data-menu-toggle="build"]').click();
   await page.locator('#partname').fill('Custom identity body');
   await page.locator('#addpart').click();
+  await page.locator('[data-menu-toggle="links"]').click();
   await page.locator('#partchartlink').selectOption(chartId);
   await page.locator('#applychartstructure').click();
 
