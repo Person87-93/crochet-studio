@@ -384,3 +384,46 @@ test('3D designer includes organic crochet body forms and uses distinct profiles
   expect(pearRounds.length).toBeGreaterThan(10);
   expect(pearRounds.some((round, index) => index > 0 && round.stitches > pearRounds[index - 1].stitches)).toBe(true);
 });
+
+
+test('organic profile controls adjust and persist a selected part silhouette', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
+  await page.locator('[data-menu-toggle="surface"]').click();
+  await page.evaluate(() => {
+    activeModel.parts = [{
+      id: 'profile-control-test', name: 'Profile test pear', type: 'pear', color: '#879a80',
+      scale: 1, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, visible: true, locked: false,
+      stitchDensity: 12, yarnThickness: 18, yarnDiameterMm: 3.6, hookSizeMm: 5,
+      stitchGauge: 13, rowGauge: 14,
+      rounds: [{ round: 1, stitches: 6 }, { round: 2, stitches: 12 }, { round: 3, stitches: 18 }]
+    }];
+    selectedPart = 0;
+    updatePartControls();
+  });
+  await expect(page.locator('#organicprofilecontrols')).toBeVisible();
+  await expect(page.locator('#profiletaperrow')).toBeVisible();
+  await expect(page.locator('#profilebellyrow')).toBeVisible();
+  await expect(page.locator('#profilecurverow')).toBeHidden();
+
+  const before = await page.evaluate(() => crochetPoint(1, 1, 0, 'pear', activeModel.parts[0]).x);
+  await page.locator('#profiletaper').evaluate(el => {
+    el.value = '0.38';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const after = await page.evaluate(() => ({
+    x: crochetPoint(1, 1, 0, 'pear', activeModel.parts[0]).x,
+    saved: activeModel.parts[0].shapeTaper,
+    persisted: JSON.parse(localStorage.getItem(modelKey)).personal.parts[0].shapeTaper
+  }));
+  expect(after.x).not.toBeCloseTo(before);
+  expect(after.saved).toBe(0.38);
+  expect(after.persisted).toBe(0.38);
+
+  await page.evaluate(() => {
+    activeModel.parts[0].type = 'bean';
+    updatePartControls();
+  });
+  await expect(page.locator('#profilecurverow')).toBeVisible();
+  await expect(page.locator('#profilebellyrow')).toBeHidden();
+});
