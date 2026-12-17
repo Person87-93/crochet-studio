@@ -441,7 +441,7 @@ test('3D parts can attach to a parent and follow its transform', async ({ page }
   await page.locator('#addpart').click();
 
   const before = await page.evaluate(() => {
-    const head = threeRoot.getObjectByProperty('userData.partId', activeModel.parts[1].id);
+    const head = findPartGroup(activeModel.parts[1].id);
     const pos = new THREE.Vector3();
     head.getWorldPosition(pos);
     return pos.toArray();
@@ -450,8 +450,8 @@ test('3D parts can attach to a parent and follow its transform', async ({ page }
   const attached = await page.evaluate(() => {
     const head = activeModel.parts.find(p => p.name === 'Assembly head');
     const body = activeModel.parts.find(p => p.name === 'Assembly body');
-    const headGroup = threeRoot.getObjectByProperty('userData.partId', head.id);
-    const bodyGroup = threeRoot.getObjectByProperty('userData.partId', body.id);
+    const headGroup = findPartGroup(head.id);
+    const bodyGroup = findPartGroup(body.id);
     const pos = new THREE.Vector3();
     headGroup.getWorldPosition(pos);
     return { parentId: head.parentPartId, bodyId: body.id, parentObject: headGroup.parent.userData.partId, world: pos.toArray() };
@@ -468,7 +468,7 @@ test('3D parts can attach to a parent and follow its transform', async ({ page }
   });
   const moved = await page.evaluate(() => {
     const head = activeModel.parts.find(p => p.name === 'Assembly head');
-    const headGroup = threeRoot.getObjectByProperty('userData.partId', head.id);
+    const headGroup = findPartGroup(head.id);
     const pos = new THREE.Vector3();
     headGroup.getWorldPosition(pos);
     return pos.toArray();
