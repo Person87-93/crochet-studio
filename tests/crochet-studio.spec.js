@@ -226,3 +226,99 @@ test('3D editor creates a part, edits transforms, orbits the camera, and persist
   await expect(page.locator('#partlist [data-selectpart]')).toHaveCount(1, { timeout: 45000 });
   await expect(page.locator('#partlist')).toContainText('Playwright test body');
 });
+
+test('yarn studio saves and edits inventory details and calculates stock totals', async ({ page }) => {
+  await page.locator('.nav[data-page="yarn"]').click();
+  await page.locator('#yarnname').fill('Test cotton');
+  await page.locator('#yarnbrand').fill('Studio basics');
+  await page.locator('#yarnweight').selectOption('dk');
+  await page.locator('#yarnyardage').fill('180');
+  await page.locator('#yarnskeins').fill('3');
+  await page.locator('#yarnhook').fill('4');
+  await page.locator('#yarninventoryform button[type="submit"]').click();
+  await expect(page.locator('#yarninventorylist')).toContainText('Test cotton');
+  await expect(page.locator('#totalyarnskeins')).toHaveText('8');
+  await expect(page.locator('#totalyarnyardage')).toHaveText('1,540 yd');
+
+  await page.reload();
+  await page.locator('.nav[data-page="yarn"]').click();
+  await expect(page.locator('#yarninventorylist')).toContainText('Test cotton');
+  await expect(page.locator('#yarninventorylist')).toContainText('Studio basics');
+});
+
+test('stitch library saves searchable personal stitch notes', async ({ page }) => {
+  await page.locator('.nav[data-page="stitches"]').click();
+  await page.locator('#customstitchname').fill('Test cluster stitch');
+  await page.locator('#customstitchabbr').fill('tcs');
+  await page.locator('#customstitchnotes').fill('A personal note for a grouped stitch variation.');
+  await page.locator('#customstitchform button[type="submit"]').click();
+  await expect(page.locator('#customstitchlist')).toContainText('Test cluster stitch');
+
+  await page.locator('#stitchsearch').fill('tcs');
+  await expect(page.locator('#stitchlist')).toContainText('A personal note for a grouped stitch variation.');
+  await page.reload();
+  await page.locator('.nav[data-page="stitches"]').click();
+  await page.locator('#stitchsearch').fill('tcs');
+  await expect(page.locator('#stitchlist')).toContainText('Test cluster stitch');
+});
+
+test('written pattern drafts save, edit, export, and persist', async ({ page }) => {
+  await page.locator('.nav[data-page="patterns"]').click();
+  await page.locator('#writtenpatternname').fill('Test woodland creature');
+  await page.locator('#writtenpatternlevel').selectOption('Intermediate');
+  await page.locator('#writtenpatternhook').fill('4.5');
+  await page.locator('#writtenpatternmaterials').fill('DK cotton yarn, stuffing, 4.5 mm hook.');
+  await page.locator('#writtenpatterninstructions').fill('Round 1: 6 sc in magic ring (6)\nRound 2: inc around (12)');
+  await page.locator('#writtenpatternnotes').fill('Sew pieces together securely.');
+  await page.locator('#writtenpatternform button[type="submit"]').click();
+  await expect(page.locator('#writtenpatternlist')).toContainText('Test woodland creature');
+  await expect(page.locator('#writtenpatterncount')).toHaveText('1 drafts');
+  await page.reload();
+  await page.locator('.nav[data-page="patterns"]').click();
+  await expect(page.locator('#writtenpatternlist')).toContainText('Test woodland creature');
+  await page.locator('[data-editwritten]').click();
+  await expect(page.locator('#writtenpatterninstructions')).toHaveValue(/Round 1/);
+  await page.locator('#writtenpatternname').fill('Edited woodland creature');
+  await page.locator('#savewrittenpattern').click();
+  await expect(page.locator('#writtenpatternlist')).toContainText('Edited woodland creature');
+});
+
+test('project components compare estimated yarn use against saved inventory', async ({ page }) => {
+  await page.locator('.nav[data-page="yarn"]').click();
+  await page.locator('#yarnname').fill('Project test yarn');
+  await page.locator('#yarnyardage').fill('100');
+  await page.locator('#yarnskeins').fill('2');
+  await page.locator('#yarninventoryform button[type="submit"]').click();
+
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Yarn estimate test creature');
+  await page.getByRole('button', { name: 'Save project' }).click();
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Main body');
+  await page.locator('#componentyarn').selectOption({ label: 'Project test yarn' });
+  await page.locator('#componentyardage').fill('250');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await expect(page.locator('#projectyarnusage')).toContainText('250 yd estimated');
+  await expect(page.locator('#projectyarnusage')).toContainText('50 yd short');
+  await page.reload();
+  await page.locator('.nav[data-page="projects"]').click();
+  await page.locator('#library').getByText('Yarn estimate test creature').click();
+  await expect(page.locator('#projectyarnusage')).toContainText('250 yd estimated');
+});
+
+test('written patterns can insert and retain a summary from a saved 2D chart', async ({ page }) => {
+  await page.locator('.nav[data-page="designer2d"]').click();
+  await page.locator('#stitchgrid [data-cell="0,0"]').click();
+  await page.locator('#chartname').fill('Linked body chart');
+  await page.locator('#savechart').click();
+  await expect(page.locator('#chartfeedback')).toHaveText('chart saved');
+
+  await page.locator('.nav[data-page="patterns"]').click();
+  await page.locator('#writtenpatternname').fill('Chart-linked creature draft');
+  await page.locator('#writtenpatternchart').selectOption({ label: 'Linked body chart' });
+  await page.locator('#insertchartpattern').click();
+  await expect(page.locator('#writtenpatterninstructions')).toHaveValue(/Chart-derived draft: Linked body chart/);
+  await page.locator('#writtenpatternform button[type="submit"]').click();
+  await expect(page.locator('#writtenpatternlist')).toContainText('chart: Linked body chart');
+});
