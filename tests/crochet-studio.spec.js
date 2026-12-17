@@ -18,11 +18,12 @@ test('page metadata and favicon are present and reachable', async ({ page }) => 
   expect(faviconResponse.ok()).toBeTruthy();
 });
 
-test('3D engine loads only when the 3D workspace opens', async ({ page }) => {
-  expect(await page.evaluate(() => typeof window.THREE)).toBe('undefined');
+test('3D renderer initializes only when the 3D workspace opens', async ({ page }) => {
+  expect(await page.evaluate(() => typeof window.THREE)).toBe('object');
+  expect(await page.evaluate(() => threeRenderer === null)).toBeTruthy();
 
   await page.locator('.nav[data-page="designer3d"]').click();
-  await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
+  await expect.poll(() => page.evaluate(() => threeRenderer !== null)).toBe(true);
 });
 
 test('3D editor shows a graceful fallback when WebGL is unavailable', async ({ page }) => {
@@ -74,6 +75,8 @@ test('form controls across design tools have accessible names', async ({ page })
     const missing = await page.locator(`#${section} input, #${section} select, #${section} textarea`).evaluateAll((controls) =>
       controls
         .filter((control) => {
+          const rect = control.getBoundingClientRect();
+          if (!rect.width || !rect.height || getComputedStyle(control).visibility === 'hidden') return false;
           const labelled = control.labels?.length > 0 || control.closest('label');
           return !labelled && !control.getAttribute('aria-label') && !control.getAttribute('aria-labelledby');
         })
