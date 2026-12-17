@@ -478,6 +478,43 @@ test('3D parts can attach to a parent and follow its transform', async ({ page }
 });
 
  
+test('linking a project component automatically links its saved 2D chart and persists', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Component chart auto-link test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Dragon wing');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  const projectId = await page.evaluate(() => projects.find(p => p.name === 'Component chart auto-link test').id);
+  const componentId = await page.evaluate((id) => projects.find(p => p.id === id).components[0].id, projectId);
+
+  await page.locator('.nav[data-page="designer2d"]').click();
+  await page.locator('#chartproject').selectOption(projectId);
+  await page.locator('#chartcomponent').selectOption(componentId);
+  await page.locator('#chartname').fill('Dragon wing chart');
+  await page.locator('#stitchgrid [data-cell="0,0"]').click();
+  await page.locator('#savechart').click();
+
+  const chartId = await page.evaluate(() => savedCharts.find(c => c.name === 'Dragon wing chart').id);
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('#modelproject').selectOption(projectId);
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Dragon wing mesh');
+  await page.locator('#parttype').selectOption('wing');
+  await page.locator('#addpart').click();
+  await page.locator('#modelcomponent').selectOption(componentId);
+
+  await expect(page.locator('#partchartlink')).toHaveValue(chartId);
+  await expect(page.locator('#partchartinfo')).toContainText('Dragon wing chart');
+  await expect(page.locator('#linkedcomponentinfo')).toContainText('matched to this component');
+  expect(await page.evaluate(() => activeModel.parts[selectedPart].chartId)).toBe(chartId);
+
+  await page.reload();
+  const savedChartLink = await page.evaluate((id) => models[id]?.parts?.[0]?.chartId, projectId);
+  expect(savedChartLink).toBe(chartId);
+});
+
 test('project component stitch plans can drive a linked 3D part', async ({ page }) => {
   await page.locator('#new').click();
   await page.locator('#projectname').fill('Component-to-3D sync test');
