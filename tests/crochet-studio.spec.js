@@ -283,6 +283,18 @@ test('written pattern drafts save, edit, export, and persist', async ({ page }) 
   await page.locator('#writtenpatternname').fill('Edited woodland creature');
   await page.locator('#savewrittenpattern').click();
   await expect(page.locator('#writtenpatternlist')).toContainText('Edited woodland creature');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('[data-printwritten]').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('edited-woodland-creature-print-view.html');
+  const fs = require('node:fs/promises');
+  const printHtml = await fs.readFile(await download.path(), 'utf8');
+  expect(printHtml).toContain('<h1>Edited woodland creature</h1>');
+  expect(printHtml).toContain('Round 1: 6 sc in magic ring (6)');
+  expect(printHtml).toContain('Print / Save as PDF');
+  expect(printHtml).toContain('@media print');
+  expect(printHtml).toContain('Draft only. Verify stitch counts');
 });
 
 test('project components compare estimated yarn use against saved inventory', async ({ page }) => {
