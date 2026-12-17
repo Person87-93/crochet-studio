@@ -12,7 +12,7 @@ https://person87-93.github.io/crochet-studio/
 - **Yarn Studio:** maintain a reusable color palette and yarn inventory with brand, weight, skein count, yardage, and suggested hook size.
 - **Project material estimates:** enter an estimated yardage requirement for each component and compare it with saved yarn stock. These are user-entered estimates, not automatic geometry-based predictions.
 - **2D Designer:** create, edit, save, and reopen visual stitch charts with yarn colors, row-by-row stitch mapping previews, and reusable personal stitch symbols.
-- **3D Designer:** assemble crochet-inspired parts, use egg, pear, and curved-bean body forms, adjust organic taper/belly/curve profiles, edit transforms and physical yarn settings, link stitch charts, and inspect generated yarn paths and round construction.
+- **3D Designer:** assemble crochet-inspired parts into parent-child assemblies, use egg, pear, and curved-bean body forms, adjust organic taper/belly/curve profiles, edit transforms and physical yarn settings, link stitch charts, and inspect generated yarn paths and round construction.
 - **Stitch Library:** browse built-in references and save searchable personal stitch definitions with custom chart symbols and a supported base stitch behavior for the 3D preview.
 - **Pattern Studio:** save chart-derived pattern summaries and create written drafts with materials, hook size, instructions, assembly notes, project assignment, and text export. A saved chart can insert a starting written summary into a draft.
 
