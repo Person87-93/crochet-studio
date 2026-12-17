@@ -18,6 +18,13 @@ test('page metadata and favicon are present and reachable', async ({ page }) => 
   expect(faviconResponse.ok()).toBeTruthy();
 });
 
+test('3D engine loads only when the 3D workspace opens', async ({ page }) => {
+  expect(await page.evaluate(() => typeof window.THREE)).toBe('undefined');
+
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
+});
+
 test('3D editor shows a graceful fallback when WebGL is unavailable', async ({ page }) => {
   const consoleErrors = [];
   page.on('console', (message) => {
