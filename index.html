@@ -174,6 +174,19 @@ $('search').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelec
 let yarns=(()=>{try{const v=JSON.parse(localStorage.getItem('crochetStudioYarns'));return Array.isArray(v)&&v.length?v:defaultYarns}catch{return defaultYarns}})();
 let activeYarn=yarns[0]?.id||'moss';
 function saveYarns(){localStorage.setItem('crochetStudioYarns',JSON.stringify(yarns))}
+function renderProjectYarnDemand(){
+ const host=$('yarnprojectdemand');
+ if(!host)return;
+ let savedProjects;
+ try{savedProjects=JSON.parse(localStorage.getItem('crochetStudioProjects'))}catch{savedProjects=null}
+ const source=Array.isArray(savedProjects)?savedProjects:projects;
+ if($('yarnprojectcount'))$('yarnprojectcount').textContent=source.length+' projects';
+ const demand=source.reduce((all,project)=>{(project.components||[]).forEach(component=>{const amount=Number(component.estimatedYards);if(component.yarnId&&Number.isFinite(amount)&&amount>0)all[component.yarnId]=(all[component.yarnId]||0)+amount});return all},{});
+ const rows=yarns.map(y=>{const need=demand[y.id]||0,stock=(Number(y.skeins)||0)*(Number(y.yardage)||0),balance=stock-need;return '<div class="component"><span class="component-icon" style="background:'+esc(y.hex)+'">🧶</span><div class="component-main"><strong>'+esc(y.name)+'</strong><small>'+need.toLocaleString()+' yd estimated across saved projects · '+stock.toLocaleString()+' yd in stock</small></div><div class="component-actions"><span class="pill">'+(balance<0?Math.abs(balance).toLocaleString()+' yd short':balance.toLocaleString()+' yd remaining')+'</span></div></div>'});
+ const unlisted=Object.entries(demand).filter(([id])=>!yarns.some(y=>y.id===id));
+ const orphan=unlisted.reduce((sum,[,amount])=>sum+amount,0);
+ host.innerHTML=(rows.join('')||'<div class="empty-components">add yarn inventory to compare project demand.</div>')+(orphan?'<div class="notice">'+orphan.toLocaleString()+' yd estimated for yarn entries no longer in inventory. review component assignments.</div>':'');
+}
 function renderYarns(){
  const palette=$('yarnpalette');
  if(palette)palette.innerHTML=yarns.map(y=>'<div class="swatch '+(y.id===activeYarn?'selected':'')+'" style="position:relative"><button class="swatchpick" data-yarn="'+esc(y.id)+'" style="border:0;background:transparent;color:inherit;width:100%;padding:0;text-align:left"><i style="background:'+esc(y.hex)+'"></i>'+esc(y.name)+'</button><button class="remove-yarn" data-removeyarn="'+esc(y.id)+'" aria-label="Remove '+esc(y.name)+'">×</button></div>').join('')||'<div class="empty-components">add a yarn color to start your palette.</div>';
@@ -186,14 +199,7 @@ function renderYarns(){
  if($('totalyarnskeins'))$('totalyarnskeins').textContent=yarns.reduce((n,y)=>n+y.skeins,0);
  if($('totalyarnyardage'))$('totalyarnyardage').textContent=yarns.reduce((n,y)=>n+y.skeins*y.yardage,0).toLocaleString()+' yd';
  if($('totalyarntypes'))$('totalyarntypes').textContent=new Set(yarns.map(y=>y.weight)).size;
- if($('yarninventorylist'))$('yarninventorylist').innerHTML=yarns.map(y=>'<div class="component"><span class="component-icon" style="background:'+esc(y.hex)+'">🧶</span><div class="component-main"><strong>'+esc(y.name)+' · '+esc(y.weight)+'</strong><small>'+esc(y.brand||'No brand entered')+' · '+y.skeins+' skeins · '+(y.skeins*y.yardage).toLocaleString()+' yd · '+y.hook+' mm hook</small></div><div class="component-actions"><button class="iconbtn" data-edityarn="'+esc(y.id)+'">Edit</button><button class="iconbtn" data-removeyarn="'+esc(y.id)+'" aria-label="Remove '+esc(y.name)+'">×</button></div></div>').join('')||'<div class="empty-components">your saved yarn inventory will appear here.</div>'; if($('yarnprojectcount'))$('yarnprojectcount').textContent=projects.length+' projects';
- if($('yarnprojectdemand')){
-  const demand=projects.reduce((all,project)=>{(project.components||[]).forEach(component=>{const amount=Number(component.estimatedYards);if(component.yarnId&&Number.isFinite(amount)&&amount>0)all[component.yarnId]=(all[component.yarnId]||0)+amount});return all},{});
-  const rows=yarns.map(y=>{const need=demand[y.id]||0,stock=(Number(y.skeins)||0)*(Number(y.yardage)||0),balance=stock-need;return '<div class="component"><span class="component-icon" style="background:'+esc(y.hex)+'">🧶</span><div class="component-main"><strong>'+esc(y.name)+'</strong><small>'+need.toLocaleString()+' yd estimated across saved projects · '+stock.toLocaleString()+' yd in stock</small></div><div class="component-actions"><span class="pill">'+(balance<0?Math.abs(balance).toLocaleString()+' yd short':balance.toLocaleString()+' yd remaining')+'</span></div></div>'});
-  const unlisted=Object.entries(demand).filter(([id])=>!yarns.some(y=>y.id===id));
-  const orphan=unlisted.reduce((sum,[,amount])=>sum+amount,0);
-  $('yarnprojectdemand').innerHTML=(rows.join('')||'<div class="empty-components">add yarn inventory to compare project demand.</div>')+(orphan?'<div class="notice">'+orphan.toLocaleString()+' yd estimated for yarn entries no longer in inventory. review component assignments.</div>':'');
- }
+ if($('yarninventorylist'))$('yarninventorylist').innerHTML=yarns.map(y=>'<div class="component"><span class="component-icon" style="background:'+esc(y.hex)+'">🧶</span><div class="component-main"><strong>'+esc(y.name)+' · '+esc(y.weight)+'</strong><small>'+esc(y.brand||'No brand entered')+' · '+y.skeins+' skeins · '+(y.skeins*y.yardage).toLocaleString()+' yd · '+y.hook+' mm hook</small></div><div class="component-actions"><button class="iconbtn" data-edityarn="'+esc(y.id)+'">Edit</button><button class="iconbtn" data-removeyarn="'+esc(y.id)+'" aria-label="Remove '+esc(y.name)+'">×</button></div></div>').join('')||'<div class="empty-components">your saved yarn inventory will appear here.</div>'; renderProjectYarnDemand();
  document.querySelectorAll('[data-yarn]').forEach(b=>b.onclick=()=>{activeYarn=b.dataset.yarn;if($('chartcolor'))$('chartcolor').value=activeYarn;renderYarns();renderChart()});
  document.querySelectorAll('[data-removeyarn]').forEach(b=>b.onclick=()=>{if(yarns.length===1){alert('keep at least one yarn color in your palette.');return}yarns=yarns.filter(y=>y.id!==b.dataset.removeyarn);if(activeYarn===b.dataset.removeyarn)activeYarn=yarns[0].id;saveYarns();renderYarns();renderChart()});
  document.querySelectorAll('[data-edityarn]').forEach(b=>b.onclick=()=>{const y=yarns.find(item=>item.id===b.dataset.edityarn);if(!y)return;$('yarnname').value=y.name;$('yarnbrand').value=y.brand;$('yarnhex').value=y.hex;$('yarnweight').value=y.weight;$('yarnyardage').value=y.yardage;$('yarnskeins').value=y.skeins;$('yarnhook').value=y.hook;$('yarninventoryform').dataset.editing=y.id;$('yarninventoryform').querySelector('button[type=submit]').textContent='Save changes';$('yarnname').focus()});
