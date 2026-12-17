@@ -439,7 +439,6 @@ test('3D parts can attach to a parent and follow its transform', async ({ page }
   await page.locator('#partname').fill('Assembly head');
   await page.locator('#parttype').selectOption('egg');
   await page.locator('#addpart').click();
-  await page.locator('[data-menu-toggle="build"]').click();
 
   const before = await page.evaluate(() => {
     const head = findPartGroup(activeModel.parts[1].id);
