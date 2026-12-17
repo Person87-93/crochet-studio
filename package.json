@@ -1,0 +1,14 @@
+{
+  "name": "crochet-studio",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Browser-based crochet design workspace",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "test:report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}

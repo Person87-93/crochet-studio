@@ -1,0 +1,228 @@
+const { test, expect } = require('@playwright/test');
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('Crochet Studio');
+});
+
+
+test('page metadata and favicon are present and reachable', async ({ page }) => {
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    /crochet projects/i
+  );
+
+  const faviconPath = await page.locator('link[rel="icon"]').getAttribute('href');
+  expect(faviconPath.endsWith('favicon.svg')).toBeTruthy();
+  const faviconResponse = await page.request.get(new URL(faviconPath, page.url()).toString());
+  expect(faviconResponse.ok()).toBeTruthy();
+});
+
+test('3D engine loads only when the 3D workspace opens', async ({ page }) => {
+  expect(await page.evaluate(() => typeof window.THREE)).toBe('undefined');
+
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
+});
+
+test('3D editor shows a graceful fallback when WebGL is unavailable', async ({ page }) => {
+  const consoleErrors = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+
+  await page.addInitScript(() => {
+    const nativeGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (['webgl2', 'webgl', 'experimental-webgl'].includes(type)) return null;
+      return nativeGetContext.call(this, type, ...args);
+    };
+  });
+
+  await page.reload();
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect(page.locator('#threecanvas .three-renderer-fallback')).toContainText(
+    '3D preview is unavailable'
+  );
+  expect(consoleErrors).toEqual([]);
+});
+
+test('all primary navigation destinations open', async ({ page }) => {
+  const destinations = [
+    'dashboard',
+    'projects',
+    'yarn',
+    'designer3d',
+    'designer2d',
+    'stitches',
+    'patterns',
+    'settings'
+  ];
+
+  for (const destination of destinations) {
+    await page.locator(`.nav[data-page="${destination}"]`).click();
+    await expect(page.locator(`#${destination}`)).toHaveClass(/show/);
+  }
+});
+
+test('form controls across design tools have accessible names', async ({ page }) => {
+  const sections = ['designer3d', 'designer2d', 'stitches'];
+  const unnamedControls = [];
+
+  for (const section of sections) {
+    await page.locator(`.nav[data-page="${section}"]`).click();
+    const missing = await page.locator(`#${section} input, #${section} select, #${section} textarea`).evaluateAll((controls) =>
+      controls
+        .filter((control) => {
+          const rect = control.getBoundingClientRect();
+          if (!rect.width || !rect.height || getComputedStyle(control).visibility === 'hidden') return false;
+          const labelled = control.labels?.length > 0 || control.closest('label');
+          return !labelled && !control.getAttribute('aria-label') && !control.getAttribute('aria-labelledby');
+        })
+        .map((control) => ({ section: control.closest('.page')?.id, id: control.id, tag: control.tagName }))
+    );
+    unnamedControls.push(...missing);
+  }
+
+  expect(unnamedControls).toEqual([]);
+});
+
+test('workspace sections do not cause page-level horizontal overflow on mobile', async ({ page }) => {
+  const destinations = [
+    'dashboard',
+    'projects',
+    'yarn',
+    'designer3d',
+    'designer2d',
+    'stitches',
+    'patterns',
+    'settings'
+  ];
+
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+
+    for (const destination of destinations) {
+      await page.locator(`.nav[data-page="${destination}"]`).click();
+      const dimensions = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth
+      }));
+      expect(
+        dimensions.scrollWidth,
+        `${destination} should not create page-level horizontal scrolling at ${width}px`
+      ).toBeLessThanOrEqual(dimensions.clientWidth);
+      if (destination === 'designer2d') {
+        const chartPanel = page.locator('#stitchgrid').locator('xpath=..');
+        const chartSize = await chartPanel.evaluate((element) => ({
+          overflow: getComputedStyle(element).overflowX,
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth
+        }));
+        expect(chartSize.overflow).toBe('auto');
+        expect(chartSize.scrollWidth).toBeGreaterThan(chartSize.clientWidth);
+        await chartPanel.evaluate((element) => { element.scrollLeft = 100; });
+        await expect.poll(() => chartPanel.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+      }
+    }
+  }
+});
+
+test('new projects save and remain available after refresh', async ({ page }) => {
+  const projectName = 'Playwright persistence test project';
+
+  await page.locator('#new').click();
+  await expect(page.locator('#modal')).toHaveClass(/open/);
+  await page.locator('#projectname').fill(projectName);
+  await page.getByRole('button', { name: 'Save project' }).click();
+
+  await page.locator('.nav[data-page="projects"]').click();
+  await expect(page.locator('#library')).toContainText(projectName);
+
+  await page.reload();
+  await page.locator('.nav[data-page="projects"]').click();
+  await expect(page.locator('#library')).toContainText(projectName);
+});
+
+test('2D stitch chart supports editing, resizing, saving, and refresh persistence', async ({ page }) => {
+  await page.locator('.nav[data-page="designer2d"]').click();
+
+  const grid = page.locator('#stitchgrid');
+  const firstCell = grid.locator('[data-cell="0,0"]');
+
+  await expect(grid.locator('.chart-row')).toHaveCount(12);
+  await firstCell.click();
+  await expect(firstCell).toHaveAttribute('title', /sc/);
+
+  await page.locator('#addchartrow').click();
+  await page.locator('#addchartcol').click();
+  await expect(grid.locator('.chart-row')).toHaveCount(13);
+  await expect(grid.locator('[data-cell]')).toHaveCount(325);
+
+  const chartName = 'Playwright chart persistence test';
+  await page.locator('#chartname').fill(chartName);
+  await page.locator('#savechart').click();
+  await expect(page.locator('#chartfeedback')).toHaveText('chart saved');
+
+  await page.reload();
+  const savedChart = await page.evaluate((name) => {
+    const charts = JSON.parse(localStorage.getItem('crochetStudioSavedCharts') || '[]');
+    return charts.find((chart) => chart.name === name) || null;
+  }, chartName);
+
+  expect(savedChart).not.toBeNull();
+  expect(savedChart.rows).toBe(13);
+  expect(savedChart.cols).toBe(25);
+  expect(savedChart.cells[0][0].stitch).toBe('sc');
+});
+
+test('3D editor creates a part, edits transforms, orbits the camera, and persists the model', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+
+  const canvas = page.locator('#threecanvas canvas');
+  await expect(canvas).toHaveCount(1, { timeout: 45000 });
+
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Playwright test body');
+  await page.locator('#addpart').click();
+
+  await expect(page.locator('#partlist [data-selectpart]')).toHaveCount(1);
+  await expect(page.locator('#partselected')).toContainText('Playwright test body');
+
+  await page.locator('[data-menu-toggle="transform"]').click();
+  await page.locator('#precisex').fill('0.75');
+  await page.locator('#precisex').press('Tab');
+
+  await expect.poll(() => page.evaluate(() => activeModel.parts[selectedPart].x)).toBe(0.75);
+
+  await page.locator('#resettransform').click();
+  await expect.poll(() => page.evaluate(() => activeModel.parts[selectedPart].x)).toBe(0);
+
+  const cameraBeforePreset = await page.evaluate(() => threeCamera.position.toArray());
+  await page.locator('[data-action="viewfront"]').click();
+  await expect.poll(async () => {
+    const current = await page.evaluate(() => threeCamera.position.toArray());
+    return current.some((value, index) => Math.abs(value - cameraBeforePreset[index]) > 0.1);
+  }, { timeout: 10000 }).toBe(true);
+
+  const cameraBeforeDrag = await page.evaluate(() => threeCamera.position.toArray());
+  const bounds = await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
+
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width / 2 + 110, bounds.y + bounds.height / 2 + 55, { steps: 8 });
+  await page.mouse.up();
+
+  await expect.poll(async () => {
+    const current = await page.evaluate(() => threeCamera.position.toArray());
+    return current.some((value, index) => Math.abs(value - cameraBeforeDrag[index]) > 0.02);
+  }, { timeout: 10000 }).toBe(true);
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('#save3d').click();
+  await page.reload();
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect(page.locator('#partlist [data-selectpart]')).toHaveCount(1, { timeout: 45000 });
+  await expect(page.locator('#partlist')).toContainText('Playwright test body');
+});
