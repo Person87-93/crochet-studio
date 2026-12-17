@@ -277,7 +277,7 @@ test('written pattern drafts save, edit, export, and persist', async ({ page }) 
   await page.locator('.nav[data-page="patterns"]').click();
   await expect(page.locator('#writtenpatternlist')).toContainText('Test woodland creature');
   await page.locator('[data-editwritten]').click();
-  await expect(page.locator('#writtenpatterninstructions')).toContainText('Round 1');
+  await expect(page.locator('#writtenpatterninstructions')).toHaveValue(/Round 1/);
   await page.locator('#writtenpatternname').fill('Edited woodland creature');
   await page.locator('#savewrittenpattern').click();
   await expect(page.locator('#writtenpatternlist')).toContainText('Edited woodland creature');
@@ -305,4 +305,20 @@ test('project components compare estimated yarn use against saved inventory', as
   await page.locator('.nav[data-page="projects"]').click();
   await page.locator('#library').getByText('Yarn estimate test creature').click();
   await expect(page.locator('#projectyarnusage')).toContainText('250 yd estimated');
+});
+
+test('written patterns can insert and retain a summary from a saved 2D chart', async ({ page }) => {
+  await page.locator('.nav[data-page="designer2d"]').click();
+  await page.locator('#stitchgrid [data-cell="0,0"]').click();
+  await page.locator('#chartname').fill('Linked body chart');
+  await page.locator('#savechart').click();
+  await expect(page.locator('#chartfeedback')).toHaveText('chart saved');
+
+  await page.locator('.nav[data-page="patterns"]').click();
+  await page.locator('#writtenpatternname').fill('Chart-linked creature draft');
+  await page.locator('#writtenpatternchart').selectOption({ label: 'Linked body chart' });
+  await page.locator('#insertchartpattern').click();
+  await expect(page.locator('#writtenpatterninstructions')).toHaveValue(/Chart-derived draft: Linked body chart/);
+  await page.locator('#writtenpatternform button[type="submit"]').click();
+  await expect(page.locator('#writtenpatternlist')).toContainText('chart: Linked body chart');
 });
