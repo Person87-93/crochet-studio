@@ -476,3 +476,43 @@ test('3D parts can attach to a parent and follow its transform', async ({ page }
   expect(moved[0]).toBeCloseTo(attached.world[0] + 0.8, 3);
   await expect(page.locator('#partparent option[value=""]')).toHaveText(/No parent/);
 });
+
+ 
+test('project component stitch plans can drive a linked 3D part', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Component-to-3D sync test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Dragon body');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await page.locator('#components [data-plancomponent]').click();
+  await page.locator('#addplanrow').click();
+  await page.locator('[data-plan-label="0"]').fill('Round 1');
+  await page.locator('[data-plan-text="0"]').fill('6 sc in magic ring');
+  await page.locator('[data-plan-count="0"]').fill('6');
+  await page.locator('#addplanrow').click();
+  await page.locator('[data-plan-label="1"]').fill('Round 2');
+  await page.locator('[data-plan-text="1"]').fill('increase around');
+  await page.locator('[data-plan-count="1"]').fill('12');
+  await page.locator('#saveplan').click();
+
+  const projectId = await page.evaluate(() => projects.find(p => p.name === 'Component-to-3D sync test').id);
+  const componentId = await page.evaluate((id) => projects.find(p => p.id === id).components[0].id, projectId);
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('#modelproject').selectOption(projectId);
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Dragon body mesh');
+  await page.locator('#addpart').click();
+  await page.locator('#modelcomponent').selectOption(componentId);
+  await expect(page.locator('#synccomponentplan')).toBeEnabled();
+  await page.locator('#synccomponentplan').click();
+
+  const rounds = await page.evaluate(() => activeModel.parts[selectedPart].rounds.map(r => r.stitches));
+  expect(rounds).toEqual([6, 12]);
+  await expect(page.locator('#roundeditor [data-roundcount]')).toHaveCount(2);
+  await expect(page.locator('#linkedcomponentinfo')).toContainText('applied 2 stitch-plan rows');
+  await page.reload();
+  const savedRounds = await page.evaluate((id) => models[id]?.parts?.[0]?.rounds?.map(r => r.stitches), projectId);
+  expect(savedRounds).toEqual([6, 12]);
+});
