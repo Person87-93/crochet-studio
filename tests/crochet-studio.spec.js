@@ -261,3 +261,24 @@ test('stitch library saves searchable personal stitch notes', async ({ page }) =
   await page.locator('#stitchsearch').fill('tcs');
   await expect(page.locator('#stitchlist')).toContainText('Test cluster stitch');
 });
+
+test('written pattern drafts save, edit, export, and persist', async ({ page }) => {
+  await page.locator('.nav[data-page="patterns"]').click();
+  await page.locator('#writtenpatternname').fill('Test woodland creature');
+  await page.locator('#writtenpatternlevel').selectOption('Intermediate');
+  await page.locator('#writtenpatternhook').fill('4.5');
+  await page.locator('#writtenpatternmaterials').fill('DK cotton yarn, stuffing, 4.5 mm hook.');
+  await page.locator('#writtenpatterninstructions').fill('Round 1: 6 sc in magic ring (6)\nRound 2: inc around (12)');
+  await page.locator('#writtenpatternnotes').fill('Sew pieces together securely.');
+  await page.locator('#writtenpatternform button[type="submit"]').click();
+  await expect(page.locator('#writtenpatternlist')).toContainText('Test woodland creature');
+  await expect(page.locator('#writtenpatterncount')).toHaveText('1 drafts');
+  await page.reload();
+  await page.locator('.nav[data-page="patterns"]').click();
+  await expect(page.locator('#writtenpatternlist')).toContainText('Test woodland creature');
+  await page.locator('[data-editwritten]').click();
+  await expect(page.locator('#writtenpatterninstructions')).toContainText('Round 1');
+  await page.locator('#writtenpatternname').fill('Edited woodland creature');
+  await page.locator('#savewrittenpattern').click();
+  await expect(page.locator('#writtenpatternlist')).toContainText('Edited woodland creature');
+});
