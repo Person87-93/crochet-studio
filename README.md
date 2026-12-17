@@ -2,10 +2,26 @@
 
 A dark, spacious, CAD-inspired crochet design workspace prototype.
 
-This first GitHub Pages preview focuses on the clickable application frame: dashboard, project library, yarn studio, 2D and 3D designer placeholders, pattern studio, settings, and a new-project dialog.
+## Live preview
 
-The prototype is not yet a crochet engine. Real stitch calculations, editable geometry, pattern generation, and persistent project storage are future milestones.
+https://person87-93.github.io/crochet-studio/
 
-## Preview
+## Current workspaces
 
-The site is deployed with GitHub Actions and GitHub Pages.
+- **Projects:** organize designs into components, save stitch plans, and assign 2D charts and 3D parts to project pieces.
+- **Yarn Studio:** maintain a reusable color palette and yarn inventory with brand, weight, skein count, yardage, and suggested hook size.
+- **Project material estimates:** enter an estimated yardage requirement for each component and compare it with saved yarn stock. These are user-entered estimates, not automatic geometry-based predictions.
+- **2D Designer:** create, edit, save, and reopen visual stitch charts with yarn colors and row-by-row stitch mapping previews.
+- **3D Designer:** assemble crochet-inspired parts, edit transforms and physical yarn settings, link stitch charts, and inspect generated yarn paths and round construction.
+- **Stitch Library:** browse built-in references and save searchable personal stitch notes.
+- **Pattern Studio:** save chart-derived pattern summaries and create written drafts with materials, hook size, instructions, assembly notes, project assignment, and text export. A saved chart can insert a starting written summary into a draft.
+
+## Important prototype limitations
+
+This is an active prototype, not a fully validated crochet pattern generator. Yarn consumption is estimated manually per component. Chart-derived instructions are drafting aids; stitch counts, gauge, shaping, fit, and construction should be checked before making an item. Personal stitch notes are references and are not yet custom stitch symbols in the 2D chart.
+
+## Development and testing
+
+- The site is published through GitHub Pages.
+- Playwright browser tests run through GitHub Actions on pull requests and pushes to the main branch.
+- The regression suite covers navigation, project persistence, 2D chart editing, 3D interactions, mobile layout, yarn inventory, personal stitch notes, written patterns, project material estimates, and chart-to-pattern insertion.
