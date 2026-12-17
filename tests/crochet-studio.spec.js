@@ -485,9 +485,13 @@ test('linking a project component automatically links its saved 2D chart and per
   await page.locator('#addcomponent').click();
   await page.locator('#componentname').fill('Dragon wing');
   await page.getByRole('button', { name: 'Save component' }).click();
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Uncharted tail');
+  await page.getByRole('button', { name: 'Save component' }).click();
 
   const projectId = await page.evaluate(() => projects.find(p => p.name === 'Component chart auto-link test').id);
   const componentId = await page.evaluate((id) => projects.find(p => p.id === id).components[0].id, projectId);
+  const unchartedComponentId = await page.evaluate((id) => projects.find(p => p.id === id).components[1].id, projectId);
 
   await page.locator('.nav[data-page="designer2d"]').click();
   await page.locator('#chartproject').selectOption(projectId);
@@ -509,6 +513,12 @@ test('linking a project component automatically links its saved 2D chart and per
   await expect(page.locator('#partchartinfo')).toContainText('Dragon wing chart');
   await expect(page.locator('#linkedcomponentinfo')).toContainText('matched to this component');
   expect(await page.evaluate(() => activeModel.parts[selectedPart].chartId)).toBe(chartId);
+
+  await page.locator('#modelcomponent').selectOption(unchartedComponentId);
+  await expect(page.locator('#partchartlink')).toHaveValue('');
+  expect(await page.evaluate(() => activeModel.parts[selectedPart].chartId)).toBe('');
+  await page.locator('#modelcomponent').selectOption(componentId);
+  await expect(page.locator('#partchartlink')).toHaveValue(chartId);
 
   await page.reload();
   const savedChartLink = await page.evaluate((id) => models[id]?.parts?.[0]?.chartId, projectId);
