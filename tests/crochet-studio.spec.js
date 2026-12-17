@@ -591,3 +591,53 @@ test('project component stitch plans can drive a linked 3D part', async ({ page 
   const savedRounds = await page.evaluate((id) => models[id]?.parts?.[0]?.rounds?.map(r => r.stitches), projectId);
   expect(savedRounds).toEqual([6, 12]);
 });
+
+
+test('custom stitch names remain visible in 3D rounds and exported stitch graphs', async ({ page }) => {
+  await page.locator('.nav[data-page="stitches"]').click();
+  await page.locator('#customstitchname').fill('Extended bobble note');
+  await page.locator('#customstitchabbr').fill('ebn');
+  await page.locator('#customstitchsymbol').fill('B');
+  await page.locator('#customstitchbase').selectOption('hdc');
+  await page.locator('#customstitchnotes').fill('A custom named stitch that uses half double crochet behavior in the preview.');
+  await page.locator('#customstitchform button[type="submit"]').click();
+
+  const customId = await page.evaluate(() => customStitches.find(st => st.name === 'Extended bobble note').id);
+  await page.locator('.nav[data-page="designer2d"]').click();
+  await page.locator('#stitchtool').selectOption('custom:' + customId);
+  await page.locator('#chartname').fill('Custom stitch identity chart');
+  await page.locator('#stitchgrid [data-cell="0,0"]').click();
+  await page.locator('#savechart').click();
+  const chartId = await page.evaluate(() => savedCharts.find(c => c.name === 'Custom stitch identity chart').id);
+
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Custom identity body');
+  await page.locator('#addpart').click();
+  await page.locator('#partchartlink').selectOption(chartId);
+  await page.locator('#applychartstructure').click();
+
+  await expect(page.locator('#roundpattern')).toContainText('Extended bobble note (ebn)');
+  const topology = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    const stitch = crochetRoundTopology(part)[0].stitches[0];
+    return { stitch: stitch.stitch, customName: stitch.customName, customAbbr: stitch.customAbbr };
+  });
+  expect(topology).toEqual({ stitch: 'hdc', customName: 'Extended bobble note', customAbbr: 'ebn' });
+
+  const graph = await page.evaluate(async () => {
+    const part = activeModel.parts[selectedPart];
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    let exported;
+    URL.createObjectURL = blob => { exported = blob.text(); return 'blob:crochet-test'; };
+    URL.revokeObjectURL = () => {};
+    try { exportCrochetConnectionGraph(part); return JSON.parse(await exported); }
+    finally { URL.createObjectURL = originalCreate; URL.revokeObjectURL = originalRevoke; }
+  });
+  expect(graph.rounds[0].stitches[0]).toMatchObject({
+    stitch: 'hdc',
+    customName: 'Extended bobble note',
+    customAbbr: 'ebn'
+  });
+});
