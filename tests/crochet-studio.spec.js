@@ -1,0 +1,123 @@
+const { test, expect } = require('@playwright/test');
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('Crochet Studio');
+});
+
+test('all primary navigation destinations open', async ({ page }) => {
+  const destinations = [
+    'dashboard',
+    'projects',
+    'yarn',
+    'designer3d',
+    'designer2d',
+    'stitches',
+    'patterns',
+    'settings'
+  ];
+
+  for (const destination of destinations) {
+    await page.locator(`.nav[data-page="${destination}"]`).click();
+    await expect(page.locator(`#${destination}`)).toHaveClass(/show/);
+  }
+});
+
+test('new projects save and remain available after refresh', async ({ page }) => {
+  const projectName = 'Playwright persistence test project';
+
+  await page.locator('#new').click();
+  await expect(page.locator('#modal')).toHaveClass(/open/);
+  await page.locator('#projectname').fill(projectName);
+  await page.getByRole('button', { name: 'Save project' }).click();
+
+  await page.locator('.nav[data-page="projects"]').click();
+  await expect(page.locator('#library')).toContainText(projectName);
+
+  await page.reload();
+  await page.locator('.nav[data-page="projects"]').click();
+  await expect(page.locator('#library')).toContainText(projectName);
+});
+
+test('2D stitch chart supports editing, resizing, saving, and refresh persistence', async ({ page }) => {
+  await page.locator('.nav[data-page="designer2d"]').click();
+
+  const grid = page.locator('#stitchgrid');
+  const firstCell = grid.locator('[data-cell="0,0"]');
+
+  await expect(grid.locator('.chart-row')).toHaveCount(12);
+  await firstCell.click();
+  await expect(firstCell).toHaveAttribute('title', /sc/);
+
+  await page.locator('#addchartrow').click();
+  await page.locator('#addchartcol').click();
+  await expect(grid.locator('.chart-row')).toHaveCount(13);
+  await expect(grid.locator('[data-cell]')).toHaveCount(325);
+
+  const chartName = 'Playwright chart persistence test';
+  await page.locator('#chartname').fill(chartName);
+  await page.locator('#savechart').click();
+  await expect(page.locator('#chartfeedback')).toHaveText('chart saved');
+
+  await page.reload();
+  const savedChart = await page.evaluate((name) => {
+    const charts = JSON.parse(localStorage.getItem('crochetStudioSavedCharts') || '[]');
+    return charts.find((chart) => chart.name === name) || null;
+  }, chartName);
+
+  expect(savedChart).not.toBeNull();
+  expect(savedChart.rows).toBe(13);
+  expect(savedChart.cols).toBe(25);
+  expect(savedChart.cells[0][0].stitch).toBe('sc');
+});
+
+test('3D editor creates a part, edits transforms, orbits the camera, and persists the model', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+
+  const canvas = page.locator('#threecanvas canvas');
+  await expect(canvas).toHaveCount(1, { timeout: 45000 });
+
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Playwright test body');
+  await page.locator('#addpart').click();
+
+  await expect(page.locator('#partlist [data-selectpart]')).toHaveCount(1);
+  await expect(page.locator('#partselected')).toContainText('Playwright test body');
+
+  await page.locator('[data-menu-toggle="transform"]').click();
+  await page.locator('#precisex').fill('0.75');
+  await page.locator('#precisex').press('Tab');
+
+  await expect.poll(() => page.evaluate(() => activeModel.parts[selectedPart].x)).toBe(0.75);
+
+  await page.locator('#resettransform').click();
+  await expect.poll(() => page.evaluate(() => activeModel.parts[selectedPart].x)).toBe(0);
+
+  const cameraBeforePreset = await page.evaluate(() => threeCamera.position.toArray());
+  await page.locator('[data-action="viewfront"]').click();
+  await expect.poll(async () => {
+    const current = await page.evaluate(() => threeCamera.position.toArray());
+    return current.some((value, index) => Math.abs(value - cameraBeforePreset[index]) > 0.1);
+  }, { timeout: 10000 }).toBe(true);
+
+  const cameraBeforeDrag = await page.evaluate(() => threeCamera.position.toArray());
+  const bounds = await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
+
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width / 2 + 110, bounds.y + bounds.height / 2 + 55, { steps: 8 });
+  await page.mouse.up();
+
+  await expect.poll(async () => {
+    const current = await page.evaluate(() => threeCamera.position.toArray());
+    return current.some((value, index) => Math.abs(value - cameraBeforeDrag[index]) > 0.02);
+  }, { timeout: 10000 }).toBe(true);
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('#save3d').click();
+  await page.reload();
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect(page.locator('#partlist [data-selectpart]')).toHaveCount(1, { timeout: 45000 });
+  await expect(page.locator('#partlist')).toContainText('Playwright test body');
+});
