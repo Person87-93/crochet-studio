@@ -1015,7 +1015,7 @@ renderWrittenPatterns();
 
 /* Full-workspace backup and validated restore */
 const workspaceStorageKeys=['crochetStudioProjects','crochetStudioYarns','crochetStudioChart','crochetStudioSavedCharts','crochetStudio3DModels','crochetStudioCustomStitches','crochetStudioWrittenPatterns'];
-function readWorkspaceBackupData(){const data={};for(const key of workspaceStorageKeys){const raw=localStorage.getItem(key);if(raw===null)continue;try{data[key]=JSON.parse(raw)}catch{throw new Error('saved browser data for '+key+' is not valid JSON.')}}return data}
+function readWorkspaceBackupData(){persistModels();return {'crochetStudioProjects':projects,'crochetStudioYarns':yarns,'crochetStudioChart':chart,'crochetStudioSavedCharts':savedCharts,'crochetStudio3DModels':models,'crochetStudioCustomStitches':customStitches,'crochetStudioWrittenPatterns':writtenPatterns}}
 function validateWorkspaceBackup(parsed){
  if(!parsed||typeof parsed!=='object'||parsed.format!=='crochet-studio-workspace'||parsed.version!==1||!parsed.data||typeof parsed.data!=='object'||Array.isArray(parsed.data))throw new Error('this file is not a supported Crochet Studio workspace backup.');
  const d=parsed.data,checks={crochetStudioProjects:Array.isArray,crochetStudioYarns:Array.isArray,crochetStudioSavedCharts:Array.isArray,crochetStudioCustomStitches:Array.isArray,crochetStudioWrittenPatterns:Array.isArray,crochetStudio3DModels:v=>!!v&&typeof v==='object'&&!Array.isArray(v),crochetStudioChart:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Array.isArray(v.cells)&&Number.isInteger(v.rows)&&Number.isInteger(v.cols)};
