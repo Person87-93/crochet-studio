@@ -226,3 +226,38 @@ test('3D editor creates a part, edits transforms, orbits the camera, and persist
   await expect(page.locator('#partlist [data-selectpart]')).toHaveCount(1, { timeout: 45000 });
   await expect(page.locator('#partlist')).toContainText('Playwright test body');
 });
+
+test('yarn studio saves and edits inventory details and calculates stock totals', async ({ page }) => {
+  await page.locator('.nav[data-page="yarn"]').click();
+  await page.locator('#yarnname').fill('Test cotton');
+  await page.locator('#yarnbrand').fill('Studio basics');
+  await page.locator('#yarnweight').selectOption('dk');
+  await page.locator('#yarnyardage').fill('180');
+  await page.locator('#yarnskeins').fill('3');
+  await page.locator('#yarnhook').fill('4');
+  await page.locator('#yarninventoryform button[type="submit"]').click();
+  await expect(page.locator('#yarninventorylist')).toContainText('Test cotton');
+  await expect(page.locator('#totalyarnskeins')).toHaveText('8');
+  await expect(page.locator('#totalyarnyardage')).toHaveText('1,140 yd');
+
+  await page.reload();
+  await page.locator('.nav[data-page="yarn"]').click();
+  await expect(page.locator('#yarninventorylist')).toContainText('Test cotton');
+  await expect(page.locator('#yarninventorylist')).toContainText('Studio basics');
+});
+
+test('stitch library saves searchable personal stitch notes', async ({ page }) => {
+  await page.locator('.nav[data-page="stitches"]').click();
+  await page.locator('#customstitchname').fill('Test cluster stitch');
+  await page.locator('#customstitchabbr').fill('tcs');
+  await page.locator('#customstitchnotes').fill('A personal note for a grouped stitch variation.');
+  await page.locator('#customstitchform button[type="submit"]').click();
+  await expect(page.locator('#customstitchlist')).toContainText('Test cluster stitch');
+
+  await page.locator('#stitchsearch').fill('tcs');
+  await expect(page.locator('#stitchlist')).toContainText('A personal note for a grouped stitch variation.');
+  await page.reload();
+  await page.locator('.nav[data-page="stitches"]').click();
+  await page.locator('#stitchsearch').fill('tcs');
+  await expect(page.locator('#stitchlist')).toContainText('Test cluster stitch');
+});
