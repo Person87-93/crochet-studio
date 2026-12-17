@@ -248,6 +248,36 @@ test('yarn studio saves and edits inventory details and calculates stock totals'
   await expect(page.locator('#yarninventorylist')).toContainText('Studio basics');
 });
 
+test('yarn studio aggregates estimated demand across all saved projects', async ({ page }) => {
+  await page.locator('.nav[data-page="yarn"]').click();
+  await page.locator('#yarnname').fill('Shared project yarn');
+  await page.locator('#yarnyardage').fill('100');
+  await page.locator('#yarnskeins').fill('3');
+  await page.locator('#yarninventoryform button[type="submit"]').click();
+  const yarnId = await page.locator('#yarninventorylist [data-edityarn]').first().getAttribute('data-edityarn');
+
+  for (const [projectName, yards] of [['First demand project', 120], ['Second demand project', 90]]) {
+    await page.locator('#new').click();
+    await page.locator('#projectname').fill(projectName);
+    await page.getByRole('button', { name: 'Save project' }).click();
+    await page.locator('#addcomponent').click();
+    await page.locator('#componentname').fill('Main piece');
+    await page.locator('#componentyarn').selectOption(yarnId);
+    await page.locator('#componentyardage').fill(String(yards));
+    await page.getByRole('button', { name: 'Save component' }).click();
+  }
+
+  await page.locator('.nav[data-page="yarn"]').click();
+  const demand = page.locator('#yarnprojectdemand');
+  await expect(demand).toContainText('210 yd estimated across saved projects');
+  await expect(demand).toContainText('300 yd in stock');
+  await expect(demand).toContainText('90 yd remaining');
+  await expect(page.locator('#yarnprojectcount')).toHaveText('2 projects');
+  await page.reload();
+  await page.locator('.nav[data-page="yarn"]').click();
+  await expect(page.locator('#yarnprojectdemand')).toContainText('210 yd estimated across saved projects');
+});
+
 test('stitch library saves searchable personal stitch notes', async ({ page }) => {
   await page.locator('.nav[data-page="stitches"]').click();
   await page.locator('#customstitchname').fill('Test cluster stitch');
