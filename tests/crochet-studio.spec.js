@@ -209,9 +209,11 @@ test('3D editor creates a part, edits transforms, orbits the camera, and persist
   const bounds = await canvas.boundingBox();
   expect(bounds).not.toBeNull();
 
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  const orbitX = bounds.x + bounds.width * 0.85;
+  const orbitY = bounds.y + bounds.height * 0.85;
+  await page.mouse.move(orbitX, orbitY);
   await page.mouse.down();
-  await page.mouse.move(bounds.x + bounds.width / 2 + 110, bounds.y + bounds.height / 2 + 55, { steps: 8 });
+  await page.mouse.move(orbitX + 110, orbitY + 55, { steps: 8 });
   await page.mouse.up();
 
   await expect.poll(async () => {
@@ -321,4 +323,107 @@ test('written patterns can insert and retain a summary from a saved 2D chart', a
   await expect(page.locator('#writtenpatterninstructions')).toHaveValue(/Chart-derived draft: Linked body chart/);
   await page.locator('#writtenpatternform button[type="submit"]').click();
   await expect(page.locator('#writtenpatternlist')).toContainText('chart: Linked body chart');
+});
+
+
+test('personal stitch definitions become reusable 2D chart symbols and retain 3D behavior', async ({ page }) => {
+  await page.locator('.nav[data-page="stitches"]').click();
+  await page.locator('#customstitchname').fill('Test bobble stitch');
+  await page.locator('#customstitchabbr').fill('bob');
+  await page.locator('#customstitchsymbol').fill('✿');
+  await page.locator('#customstitchbase').selectOption('hdc');
+  await page.locator('#customstitchnotes').fill('A raised decorative stitch used for texture.');
+  await page.locator('#customstitchform button[type="submit"]').click();
+
+  await page.locator('.nav[data-page="designer2d"]').click();
+  const customOption = page.locator('#stitchtool option').filter({ hasText: 'Test bobble stitch' });
+  await expect(customOption).toHaveCount(1);
+  await page.locator('#stitchtool').selectOption({ label: 'Test bobble stitch · ✿' });
+  await page.locator('#stitchgrid [data-cell="0,0"]').click();
+
+  await expect(page.locator('#stitchgrid [data-cell="0,0"]')).toContainText('✿');
+  const savedCell = await page.evaluate(() => JSON.parse(localStorage.getItem('crochetStudioChart')).cells[0][0]);
+  expect(savedCell).toMatchObject({
+    stitch: 'hdc',
+    customName: 'Test bobble stitch',
+    customAbbr: 'bob',
+    symbol: '✿'
+  });
+  const geometryInput = await page.evaluate(() => crochetRoundLayout(6, 6, [JSON.parse(localStorage.getItem('crochetStudioChart')).cells[0][0]], 0).stitches[0]);
+  expect(geometryInput.stitch).toBe('hdc');
+  expect(geometryInput.customName).toBe('Test bobble stitch');
+
+  await page.locator('#chartname').fill('Custom symbol chart');
+  await page.locator('#savechart').click();
+  await page.locator('.nav[data-page="patterns"]').click();
+  await page.locator('#writtenpatternname').fill('Custom symbol pattern draft');
+  await page.locator('#writtenpatternchart').selectOption({ label: 'Custom symbol chart' });
+  await page.locator('#insertchartpattern').click();
+  await expect(page.locator('#writtenpatterninstructions')).toHaveValue(/Test bobble stitch \(bob\)/);
+});
+
+
+test('3D designer includes organic crochet body forms and uses distinct profiles', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
+  await expect(page.locator('#parttype option[value="egg"]')).toHaveCount(1);
+  await expect(page.locator('#parttype option[value="pear"]')).toHaveCount(1);
+  await expect(page.locator('#parttype option[value="bean"]')).toHaveCount(1);
+
+  const profiles = await page.evaluate(() => ({
+    egg: crochetPoint(0, 1, 0, 'egg').toArray(),
+    pear: crochetPoint(0, 1, 0, 'pear').toArray(),
+    bean: crochetPoint(0, 0, 1, 'bean').toArray(),
+    sphere: crochetPoint(0, 1, 0, 'sphere').toArray()
+  }));
+  expect(profiles.egg[1]).toBeGreaterThan(profiles.sphere[1]);
+  expect(profiles.pear[1]).toBeGreaterThan(profiles.sphere[1]);
+  expect(profiles.bean[0]).toBeGreaterThan(0.1);
+
+  const pearRounds = await page.evaluate(() => defaultCrochetRounds('pear'));
+  expect(pearRounds.length).toBeGreaterThan(10);
+  expect(pearRounds.some((round, index) => index > 0 && round.stitches > pearRounds[index - 1].stitches)).toBe(true);
+});
+
+
+test('organic profile controls adjust and persist a selected part silhouette', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
+  await page.locator('[data-menu-toggle="surface"]').click();
+  await page.evaluate(() => {
+    activeModel.parts = [{
+      id: 'profile-control-test', name: 'Profile test pear', type: 'pear', color: '#879a80',
+      scale: 1, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, visible: true, locked: false,
+      stitchDensity: 12, yarnThickness: 18, yarnDiameterMm: 3.6, hookSizeMm: 5,
+      stitchGauge: 13, rowGauge: 14,
+      rounds: [{ round: 1, stitches: 6 }, { round: 2, stitches: 12 }, { round: 3, stitches: 18 }]
+    }];
+    selectedPart = 0;
+    updatePartControls();
+  });
+  await expect(page.locator('#organicprofilecontrols')).toBeVisible();
+  await expect(page.locator('#profiletaperrow')).toBeVisible();
+  await expect(page.locator('#profilebellyrow')).toBeVisible();
+  await expect(page.locator('#profilecurverow')).toBeHidden();
+
+  const before = await page.evaluate(() => crochetPoint(1, 1, 0, 'pear', activeModel.parts[0]).x);
+  await page.locator('#profiletaper').evaluate(el => {
+    el.value = '0.38';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const after = await page.evaluate(() => ({
+    x: crochetPoint(1, 1, 0, 'pear', activeModel.parts[0]).x,
+    saved: activeModel.parts[0].shapeTaper,
+    persisted: JSON.parse(localStorage.getItem(modelKey)).personal.parts[0].shapeTaper
+  }));
+  expect(after.x).not.toBeCloseTo(before);
+  expect(after.saved).toBe(0.38);
+  expect(after.persisted).toBe(0.38);
+
+  await page.evaluate(() => {
+    activeModel.parts[0].type = 'bean';
+    updatePartControls();
+  });
+  await expect(page.locator('#profilecurverow')).toBeVisible();
+  await expect(page.locator('#profilebellyrow')).toBeHidden();
 });
