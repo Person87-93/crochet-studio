@@ -86,7 +86,6 @@ test('form controls across design tools have accessible names', async ({ page })
 });
 
 test('workspace sections do not cause page-level horizontal overflow on mobile', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   const destinations = [
     'dashboard',
     'projects',
@@ -98,16 +97,20 @@ test('workspace sections do not cause page-level horizontal overflow on mobile',
     'settings'
   ];
 
-  for (const destination of destinations) {
-    await page.locator(`.nav[data-page="${destination}"]`).click();
-    const dimensions = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth
-    }));
-    expect(
-      dimensions.scrollWidth,
-      `${destination} should not create page-level horizontal scrolling`
-    ).toBeLessThanOrEqual(dimensions.clientWidth);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+
+    for (const destination of destinations) {
+      await page.locator(`.nav[data-page="${destination}"]`).click();
+      const dimensions = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth
+      }));
+      expect(
+        dimensions.scrollWidth,
+        `${destination} should not create page-level horizontal scrolling at ${width}px`
+      ).toBeLessThanOrEqual(dimensions.clientWidth);
+    }
   }
 });
 
