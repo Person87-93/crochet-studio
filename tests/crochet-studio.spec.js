@@ -322,3 +322,40 @@ test('written patterns can insert and retain a summary from a saved 2D chart', a
   await page.locator('#writtenpatternform button[type="submit"]').click();
   await expect(page.locator('#writtenpatternlist')).toContainText('chart: Linked body chart');
 });
+
+
+test('personal stitch definitions become reusable 2D chart symbols and retain 3D behavior', async ({ page }) => {
+  await page.locator('.nav[data-page="stitches"]').click();
+  await page.locator('#customstitchname').fill('Test bobble stitch');
+  await page.locator('#customstitchabbr').fill('bob');
+  await page.locator('#customstitchsymbol').fill('✿');
+  await page.locator('#customstitchbase').selectOption('hdc');
+  await page.locator('#customstitchnotes').fill('A raised decorative stitch used for texture.');
+  await page.locator('#customstitchform button[type="submit"]').click();
+
+  await page.locator('.nav[data-page="designer2d"]').click();
+  const customOption = page.locator('#stitchtool option').filter({ hasText: 'Test bobble stitch' });
+  await expect(customOption).toHaveCount(1);
+  await page.locator('#stitchtool').selectOption({ label: 'Test bobble stitch · ✿' });
+  await page.locator('#stitchgrid [data-cell="0,0"]').click();
+
+  await expect(page.locator('#stitchgrid [data-cell="0,0"]')).toContainText('✿');
+  const savedCell = await page.evaluate(() => JSON.parse(localStorage.getItem('crochetStudioChart')).cells[0][0]);
+  expect(savedCell).toMatchObject({
+    stitch: 'hdc',
+    customName: 'Test bobble stitch',
+    customAbbr: 'bob',
+    symbol: '✿'
+  });
+  const geometryInput = await page.evaluate(() => crochetRoundLayout(6, 6, [JSON.parse(localStorage.getItem('crochetStudioChart')).cells[0][0]], 0).stitches[0]);
+  expect(geometryInput.stitch).toBe('hdc');
+  expect(geometryInput.customName).toBe('Test bobble stitch');
+
+  await page.locator('#chartname').fill('Custom symbol chart');
+  await page.locator('#savechart').click();
+  await page.locator('.nav[data-page="patterns"]').click();
+  await page.locator('#writtenpatternname').fill('Custom symbol pattern draft');
+  await page.locator('#writtenpatternchart').selectOption({ label: 'Custom symbol chart' });
+  await page.locator('#insertchartpattern').click();
+  await expect(page.locator('#writtenpatterninstructions')).toHaveValue(/Test bobble stitch \(bob\)/);
+});
