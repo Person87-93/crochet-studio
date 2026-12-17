@@ -58,6 +58,26 @@ test('all primary navigation destinations open', async ({ page }) => {
   }
 });
 
+test('form controls across design tools have accessible names', async ({ page }) => {
+  const sections = ['designer3d', 'designer2d', 'stitches'];
+  const unnamedControls = [];
+
+  for (const section of sections) {
+    await page.locator(`.nav[data-page="${section}"]`).click();
+    const missing = await page.locator(`#${section} input, #${section} select, #${section} textarea`).evaluateAll((controls) =>
+      controls
+        .filter((control) => {
+          const labelled = control.labels?.length > 0 || control.closest('label');
+          return !labelled && !control.getAttribute('aria-label') && !control.getAttribute('aria-labelledby');
+        })
+        .map((control) => ({ section: control.closest('.page')?.id, id: control.id, tag: control.tagName }))
+    );
+    unnamedControls.push(...missing);
+  }
+
+  expect(unnamedControls).toEqual([]);
+});
+
 test('new projects save and remain available after refresh', async ({ page }) => {
   const projectName = 'Playwright persistence test project';
 
