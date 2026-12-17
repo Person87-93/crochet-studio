@@ -478,6 +478,34 @@ test('3D parts can attach to a parent and follow its transform', async ({ page }
 });
 
  
+test('a linked 2D chart can build matching 3D round counts from its full width', async ({ page }) => {
+  await page.locator('.nav[data-page="designer2d"]').click();
+  await page.locator('#chartname').fill('Full width chart mapping');
+  await page.locator('#stitchgrid [data-cell="0,0"]').click();
+  await page.locator('#savechart').click();
+  await expect(page.locator('#chartfeedback')).toHaveText('chart saved');
+
+  const chartId = await page.evaluate(() => savedCharts.find(c => c.name === 'Full width chart mapping').id);
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('#partname').fill('Chart mapped body');
+  await page.locator('#addpart').click();
+  await page.locator('#partchartlink').selectOption(chartId);
+  await expect(page.locator('#partchartinfo')).toContainText('current 3d start: 6 stitches');
+  await expect(page.locator('#partchartinfo')).toContainText('chart symbols unused');
+  await page.locator('#applychartstructure').click();
+
+  await expect(page.locator('#roundeditor [data-roundcount]')).toHaveCount(12);
+  await expect(page.locator('#roundeditor [data-roundcount="0"]')).toHaveValue('24');
+  await expect(page.locator('#roundpattern')).toContainText('R1: 24 sts');
+  await expect(page.locator('#partchartinfo')).toContainText('current 3d start: 24 stitches');
+  await expect(page.locator('#partchartinfo')).toContainText('0 chart symbols unused');
+
+  await page.reload();
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect(page.locator('#roundeditor [data-roundcount="0"]')).toHaveValue('24');
+  await expect(page.locator('#partchartlink')).toHaveValue(chartId);
+});
+
 test('linking a project component automatically links its saved 2D chart and persists', async ({ page }) => {
   await page.locator('#new').click();
   await page.locator('#projectname').fill('Component chart auto-link test');
