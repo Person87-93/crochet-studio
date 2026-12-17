@@ -16,7 +16,9 @@ https://person87-93.github.io/crochet-studio/
 - **Stitch Library:** browse built-in references and save searchable personal stitch definitions with custom chart symbols and a supported base stitch behavior for the 3D preview.
 - **Pattern Studio:** save chart-derived pattern summaries and create written drafts with materials, hook size, instructions, assembly notes, project assignment, and text export. A saved chart can insert a starting written summary into a draft.
 
-- **Workspace backup:** export and restore projects, yarn inventory, the current chart, saved charts, 3D models, personal stitch definitions, and written pattern drafts in one JSON file. Restore validates the file before replacing saved browser data.\n\n## Important prototype limitations
+- **Workspace backup:** export and restore projects, yarn inventory, the current chart, saved charts, 3D models, personal stitch definitions, and written pattern drafts in one JSON file. Restore validates the file before replacing saved browser data.
+
+## Important prototype limitations
 
 This is an active prototype, not a fully validated crochet pattern generator. Yarn consumption is estimated manually per component. Chart-derived instructions are drafting aids; stitch counts, gauge, shaping, fit, and construction should be checked before making an item. Custom stitch symbols are visual aliases for supported base stitch behaviors, not entirely new stitch-level yarn simulations.
 
