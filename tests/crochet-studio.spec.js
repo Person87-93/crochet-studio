@@ -332,6 +332,12 @@ test('project cards show completion progress from component statuses', async ({ 
   await page.locator('#projectname').fill('Progress tracking test');
   await page.getByRole('button', { name: 'Save project' }).click();
 
+  await page.locator('.nav[data-page="projects"]').click();
+  let projectCard = page.locator('#library .project-card').filter({ hasText: 'Progress tracking test' });
+  await expect(projectCard.locator('.progress')).toHaveAttribute('aria-valuenow', '0');
+  await expect(projectCard.locator('.progress-label')).toHaveText('no components yet');
+  await projectCard.click();
+
   await page.locator('#addcomponent').click();
   await page.locator('#componentname').fill('Completed body');
   await page.locator('#componentstatus').selectOption('completed');
@@ -348,7 +354,7 @@ test('project cards show completion progress from component statuses', async ({ 
   await page.getByRole('button', { name: 'Save component' }).click();
 
   await page.locator('.nav[data-page="projects"]').click();
-  let projectCard = page.locator('#library .project-card').filter({ hasText: 'Progress tracking test' });
+  projectCard = page.locator('#library .project-card').filter({ hasText: 'Progress tracking test' });
   await expect(projectCard.locator('.progress')).toHaveAttribute('aria-valuenow', '33');
   await expect(projectCard.locator('.progress-label')).toHaveText('1 of 3 components complete · 33%');
 
