@@ -103,7 +103,11 @@ test('workspace sections do not cause page-level horizontal overflow on mobile',
     await page.setViewportSize({ width, height: 844 });
 
     for (const destination of destinations) {
+      // Mobile navigation is intentionally hidden until the drawer is opened.
+      await page.locator('#mobileNavToggle').click();
+      await expect(page.locator('.app')).toHaveClass(/mobile-nav-open/);
       await page.locator(`.nav[data-page="${destination}"]`).click();
+      await expect(page.locator('.app')).not.toHaveClass(/mobile-nav-open/);
       const dimensions = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth
