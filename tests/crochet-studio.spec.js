@@ -327,6 +327,43 @@ test('written pattern drafts save, edit, export, and persist', async ({ page }) 
   expect(printHtml).toContain('Draft only. Verify stitch counts');
 });
 
+test('project cards show completion progress from component statuses', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Progress tracking test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Completed body');
+  await page.locator('#componentstatus').selectOption('completed');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Work in progress wing');
+  await page.locator('#componentstatus').selectOption('in-progress');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Planned tail');
+  await page.locator('#componentstatus').selectOption('planned');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await page.locator('.nav[data-page="projects"]').click();
+  let projectCard = page.locator('#library .project-card').filter({ hasText: 'Progress tracking test' });
+  await expect(projectCard.locator('.progress')).toHaveAttribute('aria-valuenow', '33');
+  await expect(projectCard.locator('.progress-label')).toHaveText('1 of 3 components complete · 33%');
+
+  await projectCard.click();
+  await page.locator('[data-editcomponent]').filter({ has: page.locator('') }).count().catch(() => {});
+  await page.locator('[data-editcomponent]').nth(1).click();
+  await page.locator('#componentstatus').selectOption('completed');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await page.locator('.nav[data-page="projects"]').click();
+  projectCard = page.locator('#library .project-card').filter({ hasText: 'Progress tracking test' });
+  await expect(projectCard.locator('.progress')).toHaveAttribute('aria-valuenow', '67');
+  await expect(projectCard.locator('.progress-label')).toHaveText('2 of 3 components complete · 67%');
+});
+
 test('project components compare estimated yarn use against saved inventory', async ({ page }) => {
   await page.locator('.nav[data-page="yarn"]').click();
   await page.locator('#yarnname').fill('Project test yarn');
