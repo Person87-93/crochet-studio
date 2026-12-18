@@ -1043,5 +1043,5 @@ $('exportworkspace').onclick=()=>{try{const backup={format:'crochet-studio-works
 $('importworkspace').onclick=()=>$('importworkspacefile').click();
 $('importworkspacefile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>15*1024*1024)throw new Error('the backup file is larger than 15 MB.');const parsed=JSON.parse(await file.text()),data=validateWorkspaceBackup(parsed);if(!confirm('restore this workspace backup? this replaces the matching Crochet Studio data currently saved in this browser.'))return;const previous={};for(const key of workspaceStorageKeys)previous[key]=localStorage.getItem(key);try{for(const key of workspaceStorageKeys){if(key in data)localStorage.setItem(key,JSON.stringify(data[key]));else localStorage.removeItem(key)}}catch(writeError){for(const key of workspaceStorageKeys){if(previous[key]===null)localStorage.removeItem(key);else localStorage.setItem(key,previous[key])}throw writeError}alert('workspace restored. Crochet Studio will reload with the restored data.');location.reload()}catch(err){$('workspacebackupstatus').textContent='restore failed: '+err.message}finally{e.target.value=''}}
 
-renderProjects();go('dashboard');
+renderProjects();go('dashboard');renderProjectYarnDemand();
 </script></body></html>
