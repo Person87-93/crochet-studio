@@ -353,7 +353,6 @@ test('project cards show completion progress from component statuses', async ({ 
   await expect(projectCard.locator('.progress-label')).toHaveText('1 of 3 components complete · 33%');
 
   await projectCard.click();
-  await page.locator('[data-editcomponent]').filter({ has: page.locator('') }).count().catch(() => {});
   await page.locator('[data-editcomponent]').nth(1).click();
   await page.locator('#componentstatus').selectOption('completed');
   await page.getByRole('button', { name: 'Save component' }).click();
