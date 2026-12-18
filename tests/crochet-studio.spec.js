@@ -848,3 +848,37 @@ test('written pattern drafts show a transparent completeness checklist', async (
   await expect(draft).toContainText('4/4 essentials');
   await expect(draft).toContainText('Ready for review');
 });
+
+
+test('3D crochet surface adds lightweight V-shaped stitch definition for every generated stitch', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Surface texture test body');
+  await page.locator('#addpart').click();
+
+  const texture = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let result = null;
+    root.traverse(object => {
+      if (object.userData.crochetStitchTexture) {
+        result = {
+          count: object.userData.stitchMarkCount,
+          style: object.userData.textureStyle,
+          vertices: object.geometry.getAttribute('position').count,
+          colors: object.geometry.getAttribute('color').count,
+          materialOpacity: object.material.opacity
+        };
+      }
+    });
+    const expected = crochetRoundTopology(part).reduce((total, row) => total + row.stitches.length, 0);
+    return { result, expected };
+  });
+
+  expect(texture.result).not.toBeNull();
+  expect(texture.result.style).toBe('surface-v');
+  expect(texture.result.count).toBe(texture.expected);
+  expect(texture.result.vertices).toBe(texture.expected * 4);
+  expect(texture.result.colors).toBe(texture.expected * 4);
+  expect(texture.result.materialOpacity).toBeCloseTo(0.3, 2);
+});
