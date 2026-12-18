@@ -781,3 +781,66 @@ test('invalid workspace backup is rejected without replacing existing data', asy
   await expect(page.locator('#workspacebackupstatus')).toContainText('not a supported Crochet Studio workspace backup');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('crochetStudioProjects') || '[]')[0]?.name)).toBe('Keep this project');
 });
+
+
+test('mobile navigation opens as a drawer and closes after navigation or Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const app = page.locator('.app');
+  const toggle = page.locator('#mobileNavToggle');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(app).toHaveClass(/mobile-nav-open/);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('.nav[data-page="patterns"]').click();
+  await expect(page.locator('#patterns')).toHaveClass(/show/);
+  await expect(app).not.toHaveClass(/mobile-nav-open/);
+  await expect(page.locator('.nav[data-page="patterns"]')).toHaveAttribute('aria-current', 'page');
+
+  await toggle.click();
+  await page.keyboard.press('Escape');
+  await expect(app).not.toHaveClass(/mobile-nav-open/);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('keyboard shortcut focuses project search and project detail keeps Projects selected', async ({ page }) => {
+  await page.locator('.nav[data-page="projects"]').click();
+  await page.keyboard.press('Control+k');
+  await expect(page.locator('#search')).toBeFocused();
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Navigation state test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+  await page.locator('.nav[data-page="projects"]').click();
+  await page.locator('#library .project-card').filter({ hasText: 'Navigation state test' }).click();
+  await expect(page.locator('.nav[data-page="projects"]')).toHaveAttribute('aria-current', 'page');
+});
+
+test('pattern studio searches saved charts and sorts them by name', async ({ page }) => {
+  await page.locator('.nav[data-page="designer2d"]').click();
+  await page.locator('#chartname').fill('Willow leaf chart');
+  await page.locator('#savechart').click();
+  await expect(page.locator('#chartfeedback')).toHaveText('chart saved');
+  await page.locator('.nav[data-page="patterns"]').click();
+  await expect(page.locator('#patternlibrary')).toContainText('Willow leaf chart');
+  await expect(page.locator('#patternresultcount')).toHaveText('1 of 1 charts');
+  await page.locator('#patternsearch').fill('not in this library');
+  await expect(page.locator('#patternlibrary')).toContainText('No matching charts');
+  await page.locator('#patternsearch').fill('willow');
+  await expect(page.locator('#patternlibrary')).toContainText('Willow leaf chart');
+  await page.locator('#patternsort').selectOption('name');
+  await expect(page.locator('#patternsort')).toHaveValue('name');
+});
+
+test('written pattern drafts show a transparent completeness checklist', async ({ page }) => {
+  await page.locator('.nav[data-page="patterns"]').click();
+  await page.locator('#writtenpatternname').fill('Forest friend');
+  await page.locator('#writtenpatterninstructions').fill('Round 1: 6 sc in magic ring (6)');
+  await page.locator('#writtenpatternform button[type="submit"]').click();
+  const draft = page.locator('#writtenpatternlist .component').filter({ hasText: 'Forest friend' });
+  await expect(draft).toContainText('3/4 essentials');
+  await expect(draft).toContainText('Needs details');
+  await draft.locator('[data-editwritten]').click();
+  await page.locator('#writtenpatternmaterials').fill('DK yarn and stuffing');
+  await page.locator('#savewrittenpattern').click();
+  await expect(draft).toContainText('4/4 essentials');
+  await expect(draft).toContainText('Ready for review');
+});
