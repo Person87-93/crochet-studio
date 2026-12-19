@@ -858,7 +858,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  const topology=crochetRoundTopology(part);
  const linkedChart=savedCharts.find(c=>c.id===part.chartId);
  const chartPalette=Array.isArray(linkedChart?.yarns)?linkedChart.yarns:yarns;
- const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchReliefPositions=[],stitchReliefColors=[],stitchReliefIndices=[],stitchTypeCounts={};let topLoopCount=0;
+ const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchReliefPositions=[],stitchReliefColors=[],stitchReliefIndices=[],stitchTypeCounts={};let topLoopCount=0,stitchOpeningCount=0;
  let previousRowColor=null;
  const rows=topology.length,step=Math.PI/Math.max(1,rows);
  const lift=(point,amount)=>point.addScaledVector(point.clone().normalize(),amount);
@@ -903,7 +903,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    stitchTypeCounts[stitch.stitch]=(stitchTypeCounts[stitch.stitch]||0)+1;
    // Build shallow raised bands that follow the curved crochet surface.
    // Each stitch is still batched into one mesh per part for predictable draw calls.
-   const addReliefBand=(startTheta,startPhi,endTheta,endPhi,widthScale=1,depthScale=1,archStart=0,archEnd=1)=>{
+   const addReliefBand=(startTheta,startPhi,endTheta,endPhi,widthScale=1,depthScale=1,archStart=0,archEnd=1,reliefTint=markColor)=>{
     const samples=4,baseVertex=stitchReliefPositions.length/3;
     const centers=[];
     for(let sample=0;sample<=samples;sample++){
@@ -928,7 +928,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
      const right=raised.clone().addScaledVector(side,halfWidth);
      [left,right].forEach(point=>{
       stitchReliefPositions.push(point.x,point.y,point.z);
-      stitchReliefColors.push(markColor.r,markColor.g,markColor.b);
+      stitchReliefColors.push(reliefTint.r,reliefTint.g,reliefTint.b);
      });
      if(index<samples){
       const a=baseVertex+index*2,b=a+1,c=a+2,d=a+3;
@@ -952,7 +952,10 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    const loopPhi=topPhi-step*.025,loopHalfSpan=topSpan*.13;
    addReliefBand(topTheta-loopHalfSpan,loopPhi-step*.018,topTheta+loopHalfSpan,loopPhi-step*.018,.42,.55,1,1);
    addReliefBand(topTheta-loopHalfSpan,loopPhi+step*.018,topTheta+loopHalfSpan,loopPhi+step*.018,.42,.55,1,1);
-   topLoopCount++;
+   // A darker, slightly recessed center marks the opening beneath the paired top loops.
+   const openingColor=threadColor.clone().lerp(new THREE.Color('#000000'),.48);
+   addReliefBand(topTheta-topSpan*.065,loopPhi,topTheta+topSpan*.065,loopPhi,.2,-.18,1,1,openingColor);
+   topLoopCount++;stitchOpeningCount++;
    const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
    const points=[
     pointAt(startTheta,basePhi,thickness*1.02),
@@ -1022,6 +1025,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    relief.userData.stitchTypeCounts={...stitchTypeCounts};
    relief.userData.topLoopCount=topLoopCount;
    relief.userData.topLoopBandCount=topLoopCount*2;
+   relief.userData.stitchOpeningCount=stitchOpeningCount;
    relief.renderOrder=2;
    group.add(relief);
   }
