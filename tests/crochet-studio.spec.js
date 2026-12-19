@@ -1,3 +1,21 @@
+test('project library layout preference persists after reload', async ({ page }) => {
+  await page.locator('[data-page="projects"]').click();
+  const listView = page.getByRole('button', { name: 'List view' });
+  const gridView = page.getByRole('button', { name: 'Grid view' });
+  await listView.click();
+  await expect(listView).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#library')).toHaveClass(/list-view/);
+  await page.reload();
+  await page.locator('[data-page="projects"]').click();
+  await expect(listView).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#library')).toHaveClass(/list-view/);
+  await gridView.click();
+  await expect(gridView).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await page.locator('[data-page="projects"]').click();
+  await expect(gridView).toHaveAttribute('aria-pressed', 'true');
+});
+
 const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ page }) => {
