@@ -485,7 +485,7 @@ const stitchTooltip=document.createElement('div');
 stitchTooltip.id='stitch-inspector-tooltip';
 stitchTooltip.style.cssText='position:absolute;z-index:8;display:none;pointer-events:none;max-width:230px;padding:9px 11px;border:1px solid #64735f;border-radius:8px;background:#18201bdf;color:#edf2e8;font:12px/1.5 system-ui,sans-serif;box-shadow:0 5px 18px #0008;white-space:normal';
 stitchTooltip.setAttribute('role','status');
-el.appendChild(stitchTooltip);
+el.parentElement.appendChild(stitchTooltip);
 const stitchSelectionCard=document.createElement('section');
 stitchSelectionCard.id='stitch-selection-card';
 stitchSelectionCard.style.cssText='position:absolute;left:14px;bottom:14px;z-index:7;display:none;width:min(310px,calc(100% - 28px));padding:13px 14px;border:1px solid #78866e;border-radius:10px;background:#18201bf2;color:#edf2e8;font:12px/1.5 system-ui,sans-serif;box-shadow:0 8px 24px #0009';
@@ -501,7 +501,7 @@ stitchSelectionClose.setAttribute('aria-label','Close stitch selection');
 stitchSelectionClose.style.cssText='position:absolute;right:9px;top:7px;border:0;background:transparent;color:#c3cdbf;font-size:19px;cursor:pointer';
 stitchSelectionClose.addEventListener('click',()=>{stitchSelectionCard.style.display='none';stitchSelectionCard.dataset.selected='false'});
 stitchSelectionCard.append(stitchSelectionTitle,stitchSelectionDetail,stitchSelectionClose);
-el.appendChild(stitchSelectionCard);
+el.parentElement.appendChild(stitchSelectionCard);
 function showStitchSelection(stitch){
  if(!stitch)return;
  const name=stitch.customName||({sl:'slip stitch',sc:'single crochet',hdc:'half double crochet',dc:'double crochet',ch:'chain',inc:'increase',dec:'decrease'}[stitch.stitch]||stitch.stitch);
