@@ -18,6 +18,14 @@ test('project library layout preference persists after reload', async ({ page })
   await expect(gridView).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('workspace navigation announces the newly opened page to assistive technology', async ({ page }) => {
+  const announcement = page.getByRole('status');
+  await page.locator('.nav[data-page="yarn"]').click();
+  await expect(announcement).toHaveText('Opened Yarn studio');
+  await page.locator('.nav[data-page="stitches"]').click();
+  await expect(announcement).toHaveText('Opened Stitch library');
+});
+
 test('last workspace page is restored after reload', async ({ page }) => {
   await page.locator('.nav[data-page="yarn"]').click();
   await expect(page.locator('#yarn')).toHaveClass(/show/);
