@@ -858,7 +858,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  const topology=crochetRoundTopology(part);
  const linkedChart=savedCharts.find(c=>c.id===part.chartId);
  const chartPalette=Array.isArray(linkedChart?.yarns)?linkedChart.yarns:yarns;
- const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchReliefPositions=[],stitchReliefColors=[],stitchReliefIndices=[],stitchTypeCounts={};
+ const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchReliefPositions=[],stitchReliefColors=[],stitchReliefIndices=[],stitchTypeCounts={};let topLoopCount=0;
  let previousRowColor=null;
  const rows=topology.length,step=Math.PI/Math.max(1,rows);
  const lift=(point,amount)=>point.addScaledVector(point.clone().normalize(),amount);
@@ -947,6 +947,12 @@ function buildCrochetRows(type,color,group,selected,partId,part){
     const halfWidth=profile.width*(1-fraction*.55);
     addReliefBand(topTheta-topSpan*halfWidth,phi,topTheta+topSpan*halfWidth,phi,halfWidth/.24,.8+profile.depth,fraction,fraction);
    }
+   // Add the paired top loops that sit across the crown of each stitch.
+   // These small raised arcs make the familiar two-loop stitch opening readable.
+   const loopPhi=topPhi-step*.025,loopHalfSpan=topSpan*.13;
+   addReliefBand(topTheta-loopHalfSpan,loopPhi-step*.018,topTheta+loopHalfSpan,loopPhi-step*.018,.42,.55,1,1);
+   addReliefBand(topTheta-loopHalfSpan,loopPhi+step*.018,topTheta+loopHalfSpan,loopPhi+step*.018,.42,.55,1,1);
+   topLoopCount++;
    const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
    const points=[
     pointAt(startTheta,basePhi,thickness*1.02),
@@ -1014,6 +1020,8 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    relief.userData.stitchMarkCount=graphRows.reduce((total,row)=>total+row.stitches.length,0);
    relief.userData.textureStyle='raised-stitch-relief';
    relief.userData.stitchTypeCounts={...stitchTypeCounts};
+   relief.userData.topLoopCount=topLoopCount;
+   relief.userData.topLoopBandCount=topLoopCount*2;
    relief.renderOrder=2;
    group.add(relief);
   }
