@@ -874,6 +874,7 @@ test('3D crochet surface adds batched raised stitch relief for every generated s
           stitchOpeningVertexCount: object.userData.stitchOpeningVertexCount,
           stitchOpeningTriangleCount: object.userData.stitchOpeningTriangleCount,
           stitchLegCount: object.userData.stitchLegCount,
+          stitchLegTaperRatio: object.userData.stitchLegTaperRatio,
           indexCount: object.geometry.index?.count || 0
         };
       }
@@ -894,6 +895,7 @@ test('3D crochet surface adds batched raised stitch relief for every generated s
   expect(texture.result.stitchOpeningVertexCount).toBe(texture.expected * 25);
   expect(texture.result.stitchOpeningTriangleCount).toBe(texture.expected * 36);
   expect(texture.result.stitchLegCount).toBe(texture.expected * 2);
+  expect(texture.result.stitchLegTaperRatio).toBeCloseTo(0.5294, 3);
   expect(texture.result.indexCount).toBeGreaterThanOrEqual(texture.result.stitchOpeningTriangleCount * 3);
 });
 
