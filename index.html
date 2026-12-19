@@ -903,7 +903,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    stitchTypeCounts[stitch.stitch]=(stitchTypeCounts[stitch.stitch]||0)+1;
    // Build shallow raised bands that follow the curved crochet surface.
    // Each stitch is still batched into one mesh per part for predictable draw calls.
-   const addReliefBand=(startTheta,startPhi,endTheta,endPhi,widthScale=1,depthScale=1,archStart=0,archEnd=1,reliefTint=markColor)=>{
+   const addReliefBand=(startTheta,startPhi,endTheta,endPhi,widthScale=1,depthScale=1,archStart=0,archEnd=1,reliefTint=markColor,widthEndScale=widthScale)=>{
     const samples=4,baseVertex=stitchReliefPositions.length/3;
     const centers=[];
     for(let sample=0;sample<=samples;sample++){
@@ -923,7 +923,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
      let side=tangent.clone().cross(normal).normalize();
      if(side.lengthSq()<.000001)side=new THREE.Vector3(1,0,0);
      const raised=center.clone().addScaledVector(normal,thickness*.045*depthScale);
-     const halfWidth=thickness*.24*widthScale;
+     const halfWidth=thickness*.24*(widthScale+(widthEndScale-widthScale)*(index/samples));
      const left=raised.clone().addScaledVector(side,-halfWidth);
      const right=raised.clone().addScaledVector(side,halfWidth);
      [left,right].forEach(point=>{
@@ -986,8 +986,8 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    // Give each stitch two subtle raised legs that connect its base to the
    // paired top loops, making the fabric read as connected vertical columns.
    const legColor=markColor.clone().lerp(threadColor,.38);
-   addReliefBand(startTheta+baseSpan*.12,basePhi+step*.08,topTheta-loopHalfSpan,loopPhi-step*.018,.58,.62,0,1,legColor);
-   addReliefBand(endTheta-baseSpan*.12,basePhi+step*.08,topTheta+loopHalfSpan,loopPhi+step*.018,.58,.62,0,1,legColor);
+   addReliefBand(startTheta+baseSpan*.12,basePhi+step*.08,topTheta-loopHalfSpan,loopPhi-step*.018,.68,.62,0,1,legColor,.36);
+   addReliefBand(endTheta-baseSpan*.12,basePhi+step*.08,topTheta+loopHalfSpan,loopPhi+step*.018,.68,.62,0,1,legColor,.36);
    stitchLegCount+=2;
    topLoopCount++;stitchOpeningCount++;
    const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
