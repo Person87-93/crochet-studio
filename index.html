@@ -1833,12 +1833,24 @@ function renderCommandPalette(){
  commandPaletteList.innerHTML=commandPaletteResults.length?'<div class="command-palette-group">Workspace</div>'+commandPaletteResults.map((command,index)=>'<button type="button" class="command-palette-item" data-command-index="'+index+'" aria-selected="'+(index===commandPaletteIndex)+'"><span class="command-icon" aria-hidden="true">'+command.icon+'</span><span class="command-copy"><strong>'+command.label+'</strong><small>'+command.detail+'</small></span>'+(command.action?'<kbd>↵</kbd>':'')+'</button>').join(''):'<div class="command-palette-empty">no matching commands. try another search.</div>';
  commandPaletteList.querySelectorAll('[data-command-index]').forEach(button=>button.addEventListener('click',()=>runWorkspaceCommand(commandPaletteResults[Number(button.dataset.commandIndex)])));
 }
+let commandPaletteOpener=null;
 function openCommandPalette(){
+ commandPaletteOpener=document.activeElement;
  commandPaletteBackdrop.classList.add('open');commandPaletteBackdrop.setAttribute('aria-hidden','false');commandPaletteSearch.value='';commandPaletteIndex=0;renderCommandPalette();commandPaletteSearch.focus();
 }
-function closeCommandPalette(){
+function closeCommandPalette(restoreFocus=true){
  commandPaletteBackdrop.classList.remove('open');commandPaletteBackdrop.setAttribute('aria-hidden','true');commandPaletteSearch.value='';
+ if(restoreFocus&&commandPaletteOpener?.isConnected)commandPaletteOpener.focus();
+ commandPaletteOpener=null;
 }
+commandPaletteBackdrop.addEventListener('keydown',event=>{
+ if(event.key!=='Tab')return;
+ const focusable=[commandPaletteSearch,...commandPaletteList.querySelectorAll('button:not([disabled])')];
+ if(focusable.length===1){event.preventDefault();commandPaletteSearch.focus();return}
+ const first=focusable[0],last=focusable[focusable.length-1];
+ if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
+ else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+});
 function runWorkspaceCommand(command){
  if(!command)return;closeCommandPalette();
  if(command.page){const nav=document.querySelector('.nav[data-page="'+command.page+'"]');if(nav)nav.click()}
