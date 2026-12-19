@@ -970,7 +970,7 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
       }
     });
     if (!stitch) throw new Error('generated stitch metadata is missing');
-    showStitchSelection(stitch);
+    window.__showStitchSelectionForTest(stitch);
     return { round: stitch.round, position: stitch.position, stitch: stitch.stitch, baseIndices: stitch.baseIndices };
   });
 
