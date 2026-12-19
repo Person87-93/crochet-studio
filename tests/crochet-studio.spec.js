@@ -1816,3 +1816,32 @@ test('component cards show clear status, stitch-plan details, and direct workspa
   await card.getByRole('button', { name: 'Edit' }).click();
   await expect(page.locator('#componentname')).toHaveValue('Dragon wing');
 });
+
+
+test('component cards summarize assigned yarn, yardage, and planned stitch totals', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Component material overview test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Dragon body');
+  await page.locator('#componentyarn').selectOption('moss');
+  await page.locator('#componentyardage').fill('85');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  const card = page.locator('#components .component-card');
+  await expect(card).toContainText('Moss green');
+  await expect(card).toContainText('85 yd estimated');
+  await expect(card).toContainText('0 stitch plan rows');
+  await card.getByRole('button', { name: 'Stitch plan' }).click();
+  await page.locator('#addplanrow').click();
+  await page.getByLabel('Round or row').fill('Round 1');
+  await page.locator('[data-plan-text="0"]').fill('6 single crochet');
+  await page.getByLabel('Target stitch count').fill('6');
+  await page.locator('#saveplan').click();
+
+  await expect(card).toContainText('1 stitch plan row');
+  await expect(card).toContainText('6 planned stitches');
+  await expect(card).toContainText('Moss green');
+  await expect(card).toContainText('85 yd estimated');
+});
