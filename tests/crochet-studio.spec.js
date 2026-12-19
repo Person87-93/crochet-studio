@@ -1149,6 +1149,17 @@ test('3D crochet stitch appearance can be applied to every stitch in its round',
   expect(applied.types.every(type => type === 'dc')).toBe(true);
   expect(applied.colors.every(color => color === '#e85d3f')).toBe(true);
   await expect(page.locator('#stitch-appearance-status')).toContainText('appearance applied to');
+
+  await page.locator('#reset-round-stitch-appearance').click();
+  const reset = await page.evaluate(({ round }) => {
+    const part = activeModel.parts[selectedPart];
+    return {
+      types: Object.keys(part.stitchOverrides || {}).filter(key => key.startsWith(round + ':')).length,
+      colors: Object.keys(part.stitchColorOverrides || {}).filter(key => key.startsWith(round + ':')).length
+    };
+  }, selected);
+  expect(reset).toEqual({ types: 0, colors: 0 });
+  await expect(page.locator('#stitch-appearance-status')).toContainText('reset');
   await card.getByRole('button', { name: 'Close stitch selection' }).click();
 });
 
