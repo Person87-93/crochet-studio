@@ -494,6 +494,28 @@ const stitchSelectionTitle=document.createElement('strong');
 stitchSelectionTitle.style.cssText='display:block;font-size:13px;margin-bottom:5px;color:#e5d4b5';
 const stitchSelectionDetail=document.createElement('div');
 stitchSelectionDetail.style.cssText='color:#c3cdbf';
+const stitchTypeEditor=document.createElement('div');
+stitchTypeEditor.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end;margin-top:10px;padding-top:9px;border-top:1px solid #39483c';
+const stitchTypeLabel=document.createElement('label');
+stitchTypeLabel.textContent='stitch type';
+stitchTypeLabel.style.cssText='display:flex;flex-direction:column;gap:4px;color:#bfcabb;font-size:10px';
+const stitchTypeSelect=document.createElement('select');
+stitchTypeSelect.id='stitch-type-editor';
+stitchTypeSelect.setAttribute('aria-label','Change selected stitch type');
+stitchTypeSelect.style.cssText='min-width:0;width:100%;padding:7px 8px;border:1px solid #647b70;border-radius:6px;background:#26372f;color:#edf2e8;font:11px system-ui,sans-serif';
+[['sl','slip stitch'],['sc','single crochet'],['hdc','half double crochet'],['dc','double crochet'],['ch','chain'],['inc','increase'],['dec','decrease']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;stitchTypeSelect.appendChild(option)});
+stitchTypeLabel.appendChild(stitchTypeSelect);
+const stitchTypeReset=document.createElement('button');
+stitchTypeReset.type='button';
+stitchTypeReset.id='reset-stitch-type';
+stitchTypeReset.textContent='reset';
+stitchTypeReset.setAttribute('aria-label','Reset stitch type to chart default');
+stitchTypeReset.style.cssText='padding:7px 9px;border:1px solid #647b70;border-radius:6px;background:#26372f;color:#dce9df;font:10px system-ui,sans-serif';
+stitchTypeEditor.append(stitchTypeLabel,stitchTypeReset);
+const stitchTypeHint=document.createElement('div');
+stitchTypeHint.textContent='Changes the stitch type display and surface profile only. Round counts and connections stay the same.';
+stitchTypeHint.style.cssText='grid-column:1/-1;color:#9eac9e;font-size:9px;line-height:1.4';
+stitchTypeEditor.appendChild(stitchTypeHint);
 const stitchConnectionList=document.createElement('div');
 stitchConnectionList.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:9px';
 const stitchSelectionClose=document.createElement('button');
@@ -502,7 +524,7 @@ stitchSelectionClose.textContent='×';
 stitchSelectionClose.setAttribute('aria-label','Close stitch selection');
 stitchSelectionClose.style.cssText='position:absolute;right:9px;top:7px;border:0;background:transparent;color:#c3cdbf;font-size:19px;cursor:pointer';
 stitchSelectionClose.addEventListener('click',()=>{stitchSelectionCard.style.display='none';stitchSelectionCard.dataset.selected='false';clearStitchHighlight()});
-stitchSelectionCard.append(stitchSelectionTitle,stitchSelectionDetail,stitchConnectionList,stitchSelectionClose);
+stitchSelectionCard.append(stitchSelectionTitle,stitchSelectionDetail,stitchTypeEditor,stitchConnectionList,stitchSelectionClose);
 el.parentElement.appendChild(stitchSelectionCard);
 let highlightedStitchMesh=null;
 function clearStitchHighlight(){
@@ -534,6 +556,11 @@ function showStitchSelection(stitch,mesh){
    highlightedStitchMesh=mesh;
   }
  }
+ const part=activeModel.parts.find(item=>item.id===mesh?.userData?.partId);
+ const overrideKey=stitch.round+':'+(stitch.position-1);
+ stitchTypeSelect.value=stitch.stitch;
+ stitchTypeReset.disabled=!part?.stitchOverrides?.[overrideKey];
+ stitchTypeReset.style.opacity=stitchTypeReset.disabled?'.45':'1';
  const name=stitch.customName||({sl:'slip stitch',sc:'single crochet',hdc:'half double crochet',dc:'double crochet',ch:'chain',inc:'increase',dec:'decrease'}[stitch.stitch]||stitch.stitch);
  stitchSelectionTitle.textContent=name+' · round '+stitch.round+', stitch '+stitch.position;
  stitchSelectionDetail.textContent='Connects to base stitch '+(stitch.baseIndices||[]).map(index=>index+1).join(', ')+(stitch.customAbbr?' · '+stitch.customAbbr:'');
@@ -568,6 +595,27 @@ function showStitchSelection(stitch,mesh){
  stitchSelectionCard.dataset.selected='true';
  stitchSelectionCard.style.display='block';
 }
+function applySelectedStitchType(value){
+ const part=activeModel.parts.find(item=>item.id===highlightedStitchMesh?.userData?.partId);
+ const selected=highlightedStitchMesh?.userData?.selectedStitchFaceRange;
+ if(!part||!selected)return;
+ const current=part.stitchOverrides&&typeof part.stitchOverrides==='object'?part.stitchOverrides:{};
+ const range=(highlightedStitchMesh.userData.stitchFaceRanges||[]).find(item=>item.faceStart===selected.faceStart&&item.faceEnd===selected.faceEnd);
+ if(!range)return;
+ const key=range.round+':'+(range.position-1);
+ if(value==='chart-default')delete current[key];else current[key]=value;
+ part.stitchOverrides=current;
+ const partId=part.id,round=range.round,position=range.position;
+ persistModels();
+ render3D();
+ const root=findPartGroup(partId);
+ let nextMesh=null;
+ root?.traverse(object=>{if(object.userData.crochetStitchTexture&&object.userData.stitchFaceRanges?.length)nextMesh=object});
+ const nextRange=nextMesh?.userData?.stitchFaceRanges?.find(item=>item.round===round&&item.position===position);
+ if(nextRange&&nextMesh)showStitchSelection(nextRange,nextMesh);
+}
+stitchTypeSelect.addEventListener('change',()=>applySelectedStitchType(stitchTypeSelect.value));
+stitchTypeReset.addEventListener('click',()=>applySelectedStitchType('chart-default'));
 window.__showStitchSelectionForTest=showStitchSelection;
 el.addEventListener('pointermove',e=>{
  if(down)return;
@@ -700,7 +748,7 @@ function crochetRoundTopology(part){
   const stitchOverrides=part.stitchOverrides&&typeof part.stitchOverrides==='object'?part.stitchOverrides:{};
   layout.stitches.forEach(stitch=>{
    const override=stitchOverrides[(i+1)+':'+stitch.topIndex],overrideType=typeof override==='string'?override:override?.stitch;
-   if(['sl','sc','hdc','dc','ch'].includes(overrideType))stitch.stitch=overrideType;
+   if(['sl','sc','hdc','dc','ch','inc','dec'].includes(overrideType)){stitch.stitch=overrideType;stitch.customName=null;stitch.customAbbr=null;}
   });
   const baseSwaps=part.stitchBaseSwaps&&typeof part.stitchBaseSwaps==='object'?part.stitchBaseSwaps:{},appliedBaseSwaps=new Set();
   layout.stitches.forEach(stitch=>{
