@@ -1879,3 +1879,25 @@ test('project overview aggregates stitch plans and yarn estimates across compone
   await expect(page.locator('#projectEstimatedYards')).toHaveText('105 yd');
   await expect(page.locator('#projectWorkloadNote')).toContainText('1 stitch-plan row across 2 components');
 });
+
+
+test('dashboard workspace summary reflects project and component progress', async ({ page }) => {
+  const initialProjects = Number(await page.locator('#dashboardProjectCount').textContent());
+  const initialComponents = Number(await page.locator('#dashboardComponentCount').textContent());
+  const initialCompleted = Number(await page.locator('#dashboardCompletedCount').textContent());
+  const initialActive = Number(await page.locator('#dashboardActiveCount').textContent());
+
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Dashboard summary test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+
+  await expect(page.locator('#dashboardProjectCount')).toHaveText(String(initialProjects + 1));
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Finished test piece');
+  await page.locator('#componentstatus').selectOption('completed');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await expect(page.locator('#dashboardComponentCount')).toHaveText(String(initialComponents + 1));
+  await expect(page.locator('#dashboardCompletedCount')).toHaveText(String(initialCompleted + 1));
+  await expect(page.locator('#dashboardActiveCount')).toHaveText(String(initialActive));
+});
