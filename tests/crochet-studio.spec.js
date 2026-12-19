@@ -66,6 +66,26 @@ test('project detail does not replace the last restorable workspace page', async
   await expect(page.locator('#projects')).toHaveClass(/show/);
 });
 
+test('command palette traps focus and restores its opener when dismissed', async ({ page }) => {
+  const opener = page.locator('#shortcutsHelp');
+  await opener.focus();
+  await page.keyboard.press('Control+k');
+
+  const palette = page.locator('#commandPaletteBackdrop');
+  const search = page.locator('#commandPaletteSearch');
+  await expect(palette).toHaveClass(/open/);
+  await expect(search).toBeFocused();
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#commandPaletteList button').last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(search).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(palette).not.toHaveClass(/open/);
+  await expect(opener).toBeFocused();
+});
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('Dashboard | Crochet Studio');
