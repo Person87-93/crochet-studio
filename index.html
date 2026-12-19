@@ -510,6 +510,7 @@ function showStitchSelection(stitch){
  stitchSelectionCard.dataset.selected='true';
  stitchSelectionCard.style.display='block';
 }
+window.__showStitchSelectionForTest=showStitchSelection;
 el.addEventListener('pointermove',e=>{
  if(down)return;
  const rect=el.getBoundingClientRect();
