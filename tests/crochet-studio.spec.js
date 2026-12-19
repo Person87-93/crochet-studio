@@ -22,6 +22,7 @@ test('3D engine loads only when the 3D workspace opens', async ({ page }) => {
   expect(await page.evaluate(() => typeof window.THREE)).toBe('undefined');
 
   await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('.nav[data-page="designer3d"]').click();
   await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
 });
 
@@ -1269,4 +1270,35 @@ test('individual 3D crochet stitches can change type and reset to the chart defa
   }, selected);
   expect(resetOverride).toBeNull();
   await card.getByRole('button', { name: 'Close stitch selection' }).click();
+});
+
+
+test('responsive workspace toolbars remain inside the viewport on phone-sized screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const navToggle = page.locator('#mobileNavToggle');
+  for (const pageId of ['projects', 'yarn', 'designer2d', 'patterns', 'settings']) {
+    await navToggle.click();
+    await page.locator(`.nav[data-page="${pageId}"]`).click();
+    await expect(page.locator(`#${pageId}`)).toBeVisible();
+    const dimensions = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      toolbarRight: [...document.querySelectorAll('.page.show .heading .actions')]
+        .map(element => Math.round(element.getBoundingClientRect().right))
+        .filter(right => right > 0)
+        .reduce((right, value) => Math.max(right, value), 0)
+    }));
+    expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+    expect(dimensions.toolbarRight).toBeLessThanOrEqual(dimensions.viewport + 1);
+  }
+
+  await navToggle.click();
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect(page.locator('#designer3d')).toBeVisible();
+  const threeD = await page.locator('#designer3d .heading .actions').evaluate(element => ({
+    right: Math.round(element.getBoundingClientRect().right),
+    viewport: window.innerWidth
+  }));
+  expect(threeD.right).toBeLessThanOrEqual(threeD.viewport + 1);
 });
