@@ -1303,6 +1303,20 @@ test('responsive workspace toolbars remain inside the viewport on phone-sized sc
 });
 
 
+test('project library search filters projects live and offers a clear recovery path', async ({ page }) => {
+  await page.locator('.nav[data-page="projects"]').click();
+  const search = page.getByRole('searchbox', { name: 'Search projects by name, type, level, or description' });
+  await expect(page.locator('#library .project-card')).toHaveCount(4);
+  await search.fill('octopus');
+  await expect(page.locator('#library .project-card')).toHaveCount(1);
+  await expect(page.locator('#library')).toContainText('Ocean octopus');
+  await search.fill('not-a-real-project');
+  await expect(page.locator('#library .search-empty')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(search).toHaveValue('');
+  await expect(page.locator('#library .project-card')).toHaveCount(4);
+});
+
 test('dashboard gives first-time users a clear project creation path', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('crochetStudioProjects', JSON.stringify([])));
   await page.reload();
