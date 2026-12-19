@@ -1836,7 +1836,7 @@ test('component cards summarize assigned yarn, yardage, and planned stitch total
   await card.getByRole('button', { name: 'Stitch plan' }).click();
   await page.locator('#addplanrow').click();
   await page.getByLabel('Round or row').fill('Round 1');
-  await page.getByLabel('Instructions').fill('6 single crochet');
+  await page.locator('[data-plan-text="0"]').fill('6 single crochet');
   await page.getByLabel('Target stitch count').fill('6');
   await page.locator('#saveplan').click();
 
