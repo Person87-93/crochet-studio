@@ -68,7 +68,7 @@ test('project detail does not replace the last restorable workspace page', async
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('Crochet Studio');
+  await expect(page).toHaveTitle('Dashboard | Crochet Studio');
 });
 
 
