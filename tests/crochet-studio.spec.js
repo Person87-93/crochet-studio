@@ -876,9 +876,51 @@ test('3D crochet surface adds lightweight V-shaped stitch definition for every g
   });
 
   expect(texture.result).not.toBeNull();
-  expect(texture.result.style).toBe('surface-v');
+  expect(texture.result.style).toBe('stitch-type-profile');
   expect(texture.result.count).toBe(texture.expected);
-  expect(texture.result.vertices).toBe(texture.expected * 4);
-  expect(texture.result.colors).toBe(texture.expected * 4);
+  expect(texture.result.vertices).toBeGreaterThanOrEqual(texture.expected * 4);
+  expect(texture.result.colors).toBe(texture.result.vertices);
   expect(texture.result.materialOpacity).toBeCloseTo(0.3, 2);
+});
+
+
+test('3D surface profiles vary by crochet stitch type', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Stitch profile test');
+  await page.locator('#addpart').click();
+
+  const profiles = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    part.stitchOverrides = {
+      '1:0': 'sl',
+      '1:1': 'sc',
+      '1:2': 'hdc',
+      '1:3': 'dc',
+      '1:4': 'ch',
+      '1:5': 'dec'
+    };
+    crochetRoundCache.delete(part.id);
+    crochetTopologyCache.delete(part.id);
+    render3D();
+    const root = findPartGroup(part.id);
+    let texture = null;
+    root.traverse(object => {
+      if (object.userData.crochetStitchTexture) {
+        texture = {
+          style: object.userData.textureStyle,
+          counts: object.userData.stitchTypeCounts,
+          vertices: object.geometry.getAttribute('position').count
+        };
+      }
+    });
+    return texture;
+  });
+
+  expect(profiles).not.toBeNull();
+  expect(profiles.style).toBe('stitch-type-profile');
+  for (const stitch of ['sl', 'sc', 'hdc', 'dc', 'ch', 'dec']) {
+    expect(profiles.counts[stitch]).toBeGreaterThan(0);
+  }
+  expect(profiles.vertices).toBeGreaterThan(6 * 4);
 });

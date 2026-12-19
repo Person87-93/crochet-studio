@@ -858,7 +858,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  const topology=crochetRoundTopology(part);
  const linkedChart=savedCharts.find(c=>c.id===part.chartId);
  const chartPalette=Array.isArray(linkedChart?.yarns)?linkedChart.yarns:yarns;
- const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchMarkPositions=[],stitchMarkColors=[];
+ const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchMarkPositions=[],stitchMarkColors=[],stitchTypeCounts={};
  let previousRowColor=null;
  const rows=topology.length,step=Math.PI/Math.max(1,rows);
  const lift=(point,amount)=>point.addScaledVector(point.clone().normalize(),amount);
@@ -890,13 +890,38 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    // one heavyweight Three.js object per stitch.
    const markColor=threadColor.clone().lerp(new THREE.Color('#ffffff'),.2);
    const markPhi=topPhi-step*.13,markTipPhi=topPhi-step*.045;
-   const markLeft=pointAt(topTheta-topSpan*.24,markPhi,thickness*1.72);
-   const markTip=pointAt(topTheta,markTipPhi,thickness*1.78);
-   const markRight=pointAt(topTheta+topSpan*.24,markPhi,thickness*1.72);
-   [markLeft,markTip,markTip,markRight].forEach(point=>{
+   const markProfiles={
+    sl:{width:.15,depth:.035,bars:0},
+    sc:{width:.24,depth:.045,bars:0},
+    hdc:{width:.26,depth:.065,bars:1},
+    dc:{width:.28,depth:.09,bars:2},
+    ch:{width:.18,depth:.025,bars:1},
+    inc:{width:.3,depth:.055,bars:0},
+    dec:{width:.19,depth:.04,bars:1}
+   };
+   const profile=markProfiles[stitch.stitch]||markProfiles.sc;
+   stitchTypeCounts[stitch.stitch]=(stitchTypeCounts[stitch.stitch]||0)+1;
+   const markPoint=(theta,phi,offset=1.72)=>pointAt(theta,phi,thickness*offset);
+   const segments=[];
+   const left=markPoint(topTheta-topSpan*profile.width,markPhi);
+   const tip=markPoint(topTheta,markTipPhi,1.78+profile.depth);
+   const right=markPoint(topTheta+topSpan*profile.width,markPhi);
+   segments.push([left,tip],[tip,right]);
+   // Taller stitches receive one or two small horizontal return bars;
+   // slip stitches stay compact, while chain stitches get a narrow cross-link.
+   for(let bar=0;bar<profile.bars;bar++){
+    const fraction=(bar+1)/(profile.bars+1);
+    const phi=markPhi+(markTipPhi-markPhi)*fraction;
+    const halfWidth=profile.width*(1-fraction*.55);
+    segments.push([
+     markPoint(topTheta-topSpan*halfWidth,phi,1.74+profile.depth*fraction),
+     markPoint(topTheta+topSpan*halfWidth,phi,1.74+profile.depth*fraction)
+    ]);
+   }
+   segments.forEach(([from,to])=>[from,to].forEach(point=>{
     stitchMarkPositions.push(point.x,point.y,point.z);
     stitchMarkColors.push(markColor.r,markColor.g,markColor.b);
-   });
+   }));
    const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
    const points=[
     pointAt(startTheta,basePhi,thickness*1.02),
@@ -960,7 +985,8 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    marks.userData.partId=partId;
    marks.userData.crochetStitchTexture=true;
    marks.userData.stitchMarkCount=graphRows.reduce((total,row)=>total+row.stitches.length,0);
-   marks.userData.textureStyle='surface-v';
+   marks.userData.textureStyle='stitch-type-profile';
+   marks.userData.stitchTypeCounts={...stitchTypeCounts};
    marks.renderOrder=2;
    group.add(marks);
   }
