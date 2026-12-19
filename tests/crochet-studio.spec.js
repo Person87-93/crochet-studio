@@ -1750,3 +1750,43 @@ test('project detail shows an accessible progress overview and live component st
   await page.locator('#library .project-card').filter({ hasText: 'Detail progress overview test' }).click();
   await expect(progress).toHaveAttribute('aria-valuenow', '33');
 });
+
+
+test('project components can be searched, filtered by status, and sorted without changing saved data', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Component organization test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+
+  const addComponent = async (name, status, notes) => {
+    await page.locator('#addcomponent').click();
+    await page.locator('#componentname').fill(name);
+    await page.locator('#componentnotes').fill(notes);
+    await page.locator('#componentstatus').selectOption(status);
+    await page.getByRole('button', { name: 'Save component' }).click();
+  };
+  await addComponent('Tail', 'planned', 'striped end piece');
+  await addComponent('Body', 'completed', 'main shape');
+  await addComponent('Wing', 'in-progress', 'left side');
+
+  await expect(page.locator('#componentResultCount')).toHaveText('3 of 3 components');
+  await page.locator('#componentStatusFilter').selectOption('completed');
+  await expect(page.locator('#components .component')).toHaveCount(1);
+  await expect(page.locator('#components')).toContainText('Body');
+  await expect(page.locator('#componentResultCount')).toHaveText('1 of 3 components');
+
+  await page.locator('#componentStatusFilter').selectOption('all');
+  await page.locator('#componentSearch').fill('striped');
+  await expect(page.locator('#components .component')).toHaveCount(1);
+  await expect(page.locator('#components')).toContainText('Tail');
+
+  await page.locator('#componentSearch').fill('');
+  await page.locator('#componentSort').selectOption('name-desc');
+  await expect(page.locator('#components .component').first()).toContainText('Wing');
+  await expect(page.locator('#components .component').last()).toContainText('Body');
+
+  await page.locator('#componentStatusFilter').selectOption('in-progress');
+  await expect(page.locator('#components .component')).toHaveCount(1);
+  await page.locator('#componentStatusFilter').selectOption('completed');
+  await page.locator('[data-editcomponent]').click();
+  await expect(page.locator('#componentname')).toHaveValue('Body');
+});
