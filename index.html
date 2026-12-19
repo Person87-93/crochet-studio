@@ -401,7 +401,7 @@ function go(id,options={}){
  document.title=pageTitle+' | Crochet Studio';
  $('pageAnnouncement').textContent='Opened '+({dashboard:'Dashboard',projects:'Projects',projectdetail:'Project workspace',yarn:'Yarn studio',designer3d:'3D designer',designer2d:'2D designer',stitches:'Stitch library',patterns:'Pattern studio',settings:'Settings'}[id]||'workspace');
  $('search').style.visibility=id==='projects'?'visible':'hidden';
- closeMobileNavigation();
+ closeMobileNavigation(true);
  window.scrollTo(0,0);
  if(id==='projects'||id==='dashboard')renderProjects();
  if(id==='yarn')renderYarns();
