@@ -392,6 +392,8 @@ function go(id,options={}){
  pages.forEach(p=>$(p).classList.toggle('show',p===id));
  document.querySelectorAll('.nav[data-page]').forEach(n=>{const active=n.dataset.page===(id==='projectdetail'?'projects':id);n.classList.toggle('active',active);if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
  $('crumb').textContent=({designer3d:'3D designer',designer2d:'2D designer',projectdetail:'Project workspace'}[id]||id[0].toUpperCase()+id.slice(1));
+ const pageTitle=({dashboard:'Dashboard',projects:'Projects',projectdetail:'Project workspace',yarn:'Yarn studio',designer3d:'3D designer',designer2d:'2D designer',stitches:'Stitch library',patterns:'Pattern studio',settings:'Settings'}[id]||'Workspace');
+ document.title=pageTitle+' | Crochet Studio';
  $('pageAnnouncement').textContent='Opened '+({dashboard:'Dashboard',projects:'Projects',projectdetail:'Project workspace',yarn:'Yarn studio',designer3d:'3D designer',designer2d:'2D designer',stitches:'Stitch library',patterns:'Pattern studio',settings:'Settings'}[id]||'workspace');
  $('search').style.visibility=id==='projects'?'visible':'hidden';
  closeMobileNavigation();

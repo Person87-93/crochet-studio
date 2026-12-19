@@ -18,6 +18,16 @@ test('project library layout preference persists after reload', async ({ page })
   await expect(gridView).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('browser tab title follows the active workspace page', async ({ page }) => {
+  await expect(page).toHaveTitle('Dashboard | Crochet Studio');
+  await page.locator('.nav[data-page="yarn"]').click();
+  await expect(page).toHaveTitle('Yarn studio | Crochet Studio');
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await expect(page).toHaveTitle('3D designer | Crochet Studio');
+  await page.locator('.nav[data-page="projects"]').click();
+  await expect(page).toHaveTitle('Projects | Crochet Studio');
+});
+
 test('breadcrumb workspace link returns to the dashboard from nested pages', async ({ page }) => {
   const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
   await page.locator('.nav[data-page="yarn"]').click();
@@ -58,7 +68,7 @@ test('project detail does not replace the last restorable workspace page', async
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('Crochet Studio');
+  await expect(page).toHaveTitle('Dashboard | Crochet Studio');
 });
 
 
