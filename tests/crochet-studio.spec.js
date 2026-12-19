@@ -952,3 +952,36 @@ test('3D surface profiles vary by crochet stitch type', async ({ page }) => {
   }
   expect(profiles.vertices).toBeGreaterThan(6 * 4);
 });
+
+
+test('clicking a 3D crochet stitch pins its inspection details until dismissed', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Pinned stitch inspection test');
+  await page.locator('#addpart').click();
+
+  const firstStitch = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let stitch = null;
+    root.traverse(object => {
+      if (object.userData.crochetStitchTexture && object.userData.stitchFaceRanges?.length) {
+        stitch = object.userData.stitchFaceRanges[0];
+      }
+    });
+    if (!stitch) throw new Error('generated stitch metadata is missing');
+    window.__showStitchSelectionForTest(stitch);
+    return { round: stitch.round, position: stitch.position, stitch: stitch.stitch, baseIndices: stitch.baseIndices };
+  });
+
+  const card = page.locator('#stitch-selection-card');
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('single crochet');
+  await expect(card).toContainText('round ' + firstStitch.round);
+  await expect(card).toContainText('stitch ' + firstStitch.position);
+  await expect(card).toContainText('Connects to base stitch');
+  await expect(card).toHaveAttribute('data-selected', 'true');
+  await card.getByRole('button', { name: 'Close stitch selection' }).click();
+  await expect(card).toBeHidden();
+  await expect(card).toHaveAttribute('data-selected', 'false');
+});
