@@ -964,14 +964,18 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
     const part = activeModel.parts[selectedPart];
     const root = findPartGroup(part.id);
     let stitch = null;
+    let stitchMesh = null;
     root.traverse(object => {
       if (object.userData.crochetStitchTexture && object.userData.stitchFaceRanges?.length) {
         stitch = object.userData.stitchFaceRanges[0];
+        stitchMesh = object;
       }
     });
-    if (!stitch) throw new Error('generated stitch metadata is missing');
-    window.__showStitchSelectionForTest(stitch);
-    return { round: stitch.round, position: stitch.position, stitch: stitch.stitch, baseIndices: stitch.baseIndices };
+    if (!stitch || !stitchMesh) throw new Error('generated stitch metadata is missing');
+    const colors = stitchMesh.geometry.getAttribute('color');
+    const originalFirstColor = Array.from(colors.array.slice(0, 3));
+    window.__showStitchSelectionForTest(stitch, stitchMesh);
+    return { round: stitch.round, position: stitch.position, stitch: stitch.stitch, baseIndices: stitch.baseIndices, highlighted: !!stitchMesh.userData.selectedStitchFaceRange, originalFirstColor };
   });
 
   const card = page.locator('#stitch-selection-card');
@@ -981,7 +985,25 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
   await expect(card).toContainText('stitch ' + firstStitch.position);
   await expect(card).toContainText('Connects to base stitch');
   await expect(card).toHaveAttribute('data-selected', 'true');
+  const highlightState = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let mesh = null;
+    root.traverse(object => { if (object.userData.crochetStitchTexture && object.userData.selectedStitchFaceRange) mesh = object; });
+    return { selected: !!mesh, colorsChanged: !!mesh && mesh.geometry.getAttribute('color').array.some((value, index) => value !== mesh.userData.originalStitchColors[index]) };
+  });
+  expect(firstStitch.highlighted).toBe(true);
+  expect(highlightState.selected).toBe(true);
+  expect(highlightState.colorsChanged).toBe(true);
   await card.getByRole('button', { name: 'Close stitch selection' }).click();
   await expect(card).toBeHidden();
   await expect(card).toHaveAttribute('data-selected', 'false');
+  const clearedHighlight = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let mesh = null;
+    root.traverse(object => { if (object.userData.crochetStitchTexture) mesh = object; });
+    return !!mesh && !mesh.userData.selectedStitchFaceRange && mesh.geometry.getAttribute('color').array.every((value, index) => value === mesh.userData.originalStitchColors[index]);
+  });
+  expect(clearedHighlight).toBe(true);
 });
