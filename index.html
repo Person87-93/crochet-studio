@@ -903,15 +903,17 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    stitchTypeCounts[stitch.stitch]=(stitchTypeCounts[stitch.stitch]||0)+1;
    // Build shallow raised bands that follow the curved crochet surface.
    // Each stitch is still batched into one mesh per part for predictable draw calls.
-   const addReliefBand=(startTheta,startPhi,endTheta,endPhi,widthScale=1,depthScale=1)=>{
+   const addReliefBand=(startTheta,startPhi,endTheta,endPhi,widthScale=1,depthScale=1,archStart=0,archEnd=1)=>{
     const samples=4,baseVertex=stitchReliefPositions.length/3;
     const centers=[];
     for(let sample=0;sample<=samples;sample++){
-     const t=sample/samples;
+     const t=sample/samples,arch=archStart+(archEnd-archStart)*t;
+     // Match the outer radius of the underlying yarn loop from its base to its crown.
+     const surfaceOffset=2.04+(loopHeight+.38)*Math.sin(arch*Math.PI/2);
      centers.push(pointAt(
       startTheta+(endTheta-startTheta)*t,
       startPhi+(endPhi-startPhi)*t,
-      thickness*(1.72+profile.depth*depthScale*.28)
+      thickness*(surfaceOffset+profile.depth*depthScale*.08)
      ));
     }
     centers.forEach((center,index)=>{
@@ -937,13 +939,13 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    const leftTheta=topTheta-topSpan*profile.width;
    const rightTheta=topTheta+topSpan*profile.width;
    addReliefBand(leftTheta,markPhi,topTheta,markTipPhi,profile.width/.24,1+profile.depth);
-   addReliefBand(topTheta,markTipPhi,rightTheta,markPhi,profile.width/.24,1+profile.depth);
+   addReliefBand(topTheta,markTipPhi,rightTheta,markPhi,profile.width/.24,1+profile.depth,1,0);
    // Taller stitches receive one or two shallow return bars.
    for(let bar=0;bar<profile.bars;bar++){
     const fraction=(bar+1)/(profile.bars+1);
     const phi=markPhi+(markTipPhi-markPhi)*fraction;
     const halfWidth=profile.width*(1-fraction*.55);
-    addReliefBand(topTheta-topSpan*halfWidth,phi,topTheta+topSpan*halfWidth,phi,halfWidth/.24,.8+profile.depth);
+    addReliefBand(topTheta-topSpan*halfWidth,phi,topTheta+topSpan*halfWidth,phi,halfWidth/.24,.8+profile.depth,fraction,fraction);
    }
    const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
    const points=[
