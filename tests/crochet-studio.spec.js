@@ -1962,3 +1962,40 @@ test('workspace form controls retain a clear keyboard focus indicator', async ({
   await expect(control).toHaveCSS('outline-style', 'solid');
   await expect(control).toHaveCSS('outline-width', '2px');
 });
+
+
+test('project detail and component actions remain usable on phone-sized screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Phone layout test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+  await page.locator('#library [data-open]').filter({ hasText: 'Phone layout test' }).click();
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Body');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  const layout = await page.evaluate(() => {
+    const detail = document.querySelector('#project .detailgrid');
+    const toolbar = document.querySelector('#project .component-toolbar');
+    const actions = document.querySelector('#project .component-actions');
+    return {
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      detailColumns: getComputedStyle(detail).gridTemplateColumns,
+      toolbarColumns: getComputedStyle(toolbar).gridTemplateColumns,
+      actionButtons: [...actions.querySelectorAll('button')].map(button => ({
+        height: button.getBoundingClientRect().height,
+        width: button.getBoundingClientRect().width
+      }))
+    };
+  });
+
+  expect(layout.document).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.detailColumns.trim().split(/\\s+/)).toHaveLength(1);
+  expect(layout.toolbarColumns.trim().split(/\\s+/)).toHaveLength(1);
+  expect(layout.actionButtons.length).toBeGreaterThan(0);
+  for (const button of layout.actionButtons) {
+    expect(button.height).toBeGreaterThanOrEqual(40);
+    expect(button.width).toBeGreaterThan(0);
+  }
+});
