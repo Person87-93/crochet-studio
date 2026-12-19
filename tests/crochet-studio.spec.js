@@ -1977,9 +1977,9 @@ test('project detail and component actions remain usable on phone-sized screens'
   await page.getByRole('button', { name: 'Save component' }).click();
 
   const layout = await page.evaluate(() => {
-    const detail = document.querySelector('#project .detailgrid');
-    const toolbar = document.querySelector('#project .component-toolbar');
-    const actions = document.querySelector('#project .component-actions');
+    const detail = document.querySelector('#projectdetail .detailgrid');
+    const toolbar = document.querySelector('#projectdetail .component-toolbar');
+    const actions = document.querySelector('#projectdetail .component-actions');
     return {
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
