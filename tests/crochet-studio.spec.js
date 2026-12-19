@@ -954,6 +954,36 @@ test('3D surface profiles vary by crochet stitch type', async ({ page }) => {
 });
 
 
+test('3D stitch inspection navigates forward to stitches built on a base stitch', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Forward stitch navigation test');
+  await page.locator('#addpart').click();
+
+  const base = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let mesh = null;
+    root.traverse(object => { if (object.userData.crochetStitchTexture && object.userData.stitchFaceRanges?.length) mesh = object; });
+    const ranges = mesh?.userData.stitchFaceRanges || [];
+    const firstRound = ranges.find(item => item.round === 1);
+    if (!firstRound || !mesh) throw new Error('first-round stitch is missing');
+    window.__showStitchSelectionForTest(firstRound, mesh);
+    return { round: firstRound.round, position: firstRound.position };
+  });
+
+  const card = page.locator('#stitch-selection-card');
+  await expect(card).toBeVisible();
+  const forward = card.locator('[data-connected-stitch][data-connection-direction="next"]').first();
+  await expect(forward).toBeVisible();
+  await forward.click();
+  await expect(card).toContainText('round ' + (base.round + 1));
+  await expect(card).toContainText('stitch ');
+  await expect(card.locator('[data-connection-direction="previous"]')).toHaveCount(1);
+  await card.getByRole('button', { name: 'Close stitch selection' }).click();
+});
+
+
 test('clicking a 3D crochet stitch pins its inspection details until dismissed', async ({ page }) => {
   await page.locator('.nav[data-page="designer3d"]').click();
   await page.locator('[data-menu-toggle="build"]').click();
