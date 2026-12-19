@@ -1845,3 +1845,37 @@ test('component cards summarize assigned yarn, yardage, and planned stitch total
   await expect(card).toContainText('Moss green');
   await expect(card).toContainText('85 yd estimated');
 });
+
+
+test('project overview aggregates stitch plans and yarn estimates across components', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Project workload summary test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+
+  const addComponent = async (name, yards) => {
+    await page.locator('#addcomponent').click();
+    await page.locator('#componentname').fill(name);
+    await page.locator('#componentyardage').fill(String(yards));
+    await page.getByRole('button', { name: 'Save component' }).click();
+  };
+
+  await addComponent('Body', 85);
+  await addComponent('Tail', 20);
+
+  await expect(page.locator('#projectPlannedStitches')).toHaveText('0');
+  await expect(page.locator('#projectPlanRows')).toHaveText('0');
+  await expect(page.locator('#projectEstimatedYards')).toHaveText('105 yd');
+  await expect(page.locator('#projectWorkloadNote')).toContainText('2 stitch-plan rows across 2 components');
+
+  await page.locator('#components .component-card').filter({ hasText: 'Body' }).getByRole('button', { name: 'Stitch plan' }).click();
+  await page.locator('#addplanrow').click();
+  await page.getByLabel('Round or row').fill('Round 1');
+  await page.locator('[data-plan-text="0"]').fill('6 single crochet');
+  await page.getByLabel('Target stitch count').fill('6');
+  await page.locator('#saveplan').click();
+
+  await expect(page.locator('#projectPlannedStitches')).toHaveText('6');
+  await expect(page.locator('#projectPlanRows')).toHaveText('1');
+  await expect(page.locator('#projectEstimatedYards')).toHaveText('105 yd');
+  await expect(page.locator('#projectWorkloadNote')).toContainText('1 stitch-plan rows across 2 components');
+});
