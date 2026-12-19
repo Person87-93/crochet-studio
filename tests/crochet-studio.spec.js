@@ -2001,3 +2001,34 @@ test('project detail and component actions remain usable on phone-sized screens'
     expect(button.width).toBeGreaterThan(0);
   }
 });
+
+
+test('3D control dock stays usable and its menus fit on narrow phones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#mobileNavToggle').click();
+  await page.locator('#primaryNavigation [data-page="designer3d"]').click();
+  const dock = page.locator('#designer3d #controlDock');
+  await expect(dock).toBeVisible();
+
+  const controls = await dock.locator('.dock-btn').evaluateAll(buttons => buttons.map(button => {
+    const rect = button.getBoundingClientRect();
+    return { height: rect.height, right: rect.right, left: rect.left };
+  }));
+  expect(controls.length).toBeGreaterThan(8);
+  for (const control of controls) {
+    expect(control.height).toBeGreaterThanOrEqual(42);
+    expect(control.left).toBeGreaterThanOrEqual(0);
+    expect(control.right).toBeLessThanOrEqual(window.innerWidth + 1);
+  }
+
+  await page.locator('[data-menu-toggle="build"]').click();
+  const menu = page.locator('#designer3d .dock-menu[data-menu="build"]');
+  await expect(menu).toBeVisible();
+  const menuBounds = await menu.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, width: rect.width, viewport: window.innerWidth };
+  });
+  expect(menuBounds.left).toBeGreaterThanOrEqual(0);
+  expect(menuBounds.right).toBeLessThanOrEqual(menuBounds.viewport + 1);
+  expect(menuBounds.width).toBeLessThanOrEqual(menuBounds.viewport);
+});
