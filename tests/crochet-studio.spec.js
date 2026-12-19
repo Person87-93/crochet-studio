@@ -980,7 +980,8 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
 
   const card = page.locator('#stitch-selection-card');
   await expect(card).toBeVisible();
-  await expect(card).toContainText('single crochet');
+  const stitchLabels = { sl: 'slip stitch', sc: 'single crochet', hdc: 'half double crochet', dc: 'double crochet', ch: 'chain', inc: 'increase', dec: 'decrease' };
+  await expect(card).toContainText(stitchLabels[firstStitch.stitch] || firstStitch.stitch);
   await expect(card).toContainText('round ' + firstStitch.round);
   await expect(card).toContainText('stitch ' + firstStitch.position);
   await expect(card).toContainText('Connects to base stitch');
