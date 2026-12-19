@@ -967,11 +967,11 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
     let stitchMesh = null;
     root.traverse(object => {
       if (object.userData.crochetStitchTexture && object.userData.stitchFaceRanges?.length) {
-        stitch = object.userData.stitchFaceRanges[0];
         stitchMesh = object;
+        stitch = object.userData.stitchFaceRanges.find(item => item.round > 1 && item.baseIndices?.length);
       }
     });
-    if (!stitch || !stitchMesh) throw new Error('generated stitch metadata is missing');
+    if (!stitch || !stitchMesh) throw new Error('generated stitch with base connections is missing');
     const colors = stitchMesh.geometry.getAttribute('color');
     const originalFirstColor = Array.from(colors.array.slice(0, 3));
     window.__showStitchSelectionForTest(stitch, stitchMesh);
@@ -990,11 +990,13 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
     const root = findPartGroup(part.id);
     let mesh = null;
     root.traverse(object => { if (object.userData.crochetStitchTexture && object.userData.selectedStitchFaceRange) mesh = object; });
-    return { selected: !!mesh, colorsChanged: !!mesh && mesh.geometry.getAttribute('color').array.some((value, index) => value !== mesh.userData.originalStitchColors[index]) };
+    return { selected: !!mesh, colorsChanged: !!mesh && mesh.geometry.getAttribute('color').array.some((value, index) => value !== mesh.userData.originalStitchColors[index]), connected: mesh?.userData.connectedStitchFaceRanges || [] };
   });
   expect(firstStitch.highlighted).toBe(true);
   expect(highlightState.selected).toBe(true);
   expect(highlightState.colorsChanged).toBe(true);
+  expect(highlightState.connected.length).toBe(firstStitch.baseIndices.length);
+  expect(highlightState.connected.every(range => range.round === firstStitch.round - 1)).toBe(true);
   await card.getByRole('button', { name: 'Close stitch selection' }).click();
   await expect(card).toBeHidden();
   await expect(card).toHaveAttribute('data-selected', 'false');
@@ -1003,7 +1005,7 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
     const root = findPartGroup(part.id);
     let mesh = null;
     root.traverse(object => { if (object.userData.crochetStitchTexture) mesh = object; });
-    return !!mesh && !mesh.userData.selectedStitchFaceRange && mesh.geometry.getAttribute('color').array.every((value, index) => value === mesh.userData.originalStitchColors[index]);
+    return !!mesh && !mesh.userData.selectedStitchFaceRange && !mesh.userData.connectedStitchFaceRanges && mesh.geometry.getAttribute('color').array.every((value, index) => value === mesh.userData.originalStitchColors[index]);
   });
   expect(clearedHighlight).toBe(true);
 });
