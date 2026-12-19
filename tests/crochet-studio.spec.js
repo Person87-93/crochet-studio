@@ -1567,3 +1567,24 @@ test('workspace notifications can be dismissed and automatically clear', async (
   await toast.getByRole('button', { name: 'Dismiss notification' }).click();
   await expect(toast).toHaveCount(0);
 });
+
+
+test('keyboard shortcuts help explains available shortcuts and restores focus', async ({ page }) => {
+  const opener = page.getByRole('button', { name: 'Keyboard shortcuts' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Open command palette');
+  await expect(dialog).toContainText('Ctrl');
+  await expect(dialog).toContainText('Close an open overlay');
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(opener).toBeFocused();
+});
+
+test('question mark opens keyboard shortcuts help when not typing', async ({ page }) => {
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close keyboard shortcuts' }).click();
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).not.toBeVisible();
+});
