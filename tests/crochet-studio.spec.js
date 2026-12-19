@@ -1317,6 +1317,17 @@ test('project library search filters projects live and offers a clear recovery p
   await expect(page.locator('#library .project-card')).toHaveCount(4);
 });
 
+test('project library sorting changes card order without breaking search', async ({ page }) => {
+  await page.locator('.nav[data-page="projects"]').click();
+  const cards = page.locator('#library .project-card h3');
+  await page.locator('#projectSort').selectOption('name-asc');
+  await expect(cards).toHaveText(['Classic teddy', 'Forest dragon', 'Moss dinosaur', 'Ocean octopus']);
+  await page.locator('#search').fill('creature');
+  await expect(page.locator('#projectResultCount')).toHaveText('3 of 4 projects');
+  await page.locator('#projectSort').selectOption('name-desc');
+  await expect(cards).toHaveText(['Ocean octopus', 'Moss dinosaur', 'Forest dragon']);
+});
+
 test('dashboard gives first-time users a clear project creation path', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('crochetStudioProjects', JSON.stringify([])));
   await page.reload();
