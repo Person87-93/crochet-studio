@@ -254,6 +254,7 @@ function closeMobileNavigation(restoreFocus=false){
  mobileNavBackdrop?.setAttribute('aria-hidden','true');
  mobileNavToggle?.setAttribute('aria-expanded','false');
  mobileNavToggle?.setAttribute('aria-label','Open navigation');
+ syncSidebarToggle();
  if(restoreFocus)mobileNavToggle?.focus();
 }
 function toggleMobileNavigation(open){
@@ -266,7 +267,8 @@ function toggleMobileNavigation(open){
   mobileNavBackdrop?.setAttribute('aria-hidden','false');
   mobileNavToggle?.setAttribute('aria-expanded','true');
   mobileNavToggle?.setAttribute('aria-label','Close navigation');
-  sidebarApp.querySelector('.nav[data-page]')?.focus();
+  sidebarToggle.setAttribute('aria-label','Close navigation');
+  sidebarToggle.focus();
  }else closeMobileNavigation(true);
 }
 mobileNavToggle?.addEventListener('click',()=>toggleMobileNavigation());
