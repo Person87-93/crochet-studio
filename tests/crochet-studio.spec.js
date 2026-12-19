@@ -1886,7 +1886,7 @@ test('dashboard workspace summary reflects project and component progress', asyn
   await page.locator('#projectname').fill('Dashboard summary test');
   await page.getByRole('button', { name: 'Save project' }).click();
 
-  await expect(page.locator('#dashboardProjectCount')).toHaveText(/\\d+/);
+  await expect(page.locator('#dashboardProjectCount')).toHaveText(/^\d+$/);
   await page.locator('#addcomponent').click();
   await page.locator('#componentname').fill('Finished test piece');
   await page.locator('#componentstatus').selectOption('completed');
