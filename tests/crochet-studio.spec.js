@@ -1047,6 +1047,65 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
 });
 
 
+
+test('individual 3D crochet stitches can change yarn color and reset to the chart default', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Individual stitch color test');
+  await page.locator('#addpart').click();
+
+  const selected = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let mesh = null;
+    root.traverse(object => {
+      if (object.userData.crochetStitchTexture && object.userData.stitchFaceRanges?.length) mesh = object;
+    });
+    const stitch = mesh?.userData?.stitchFaceRanges?.find(item => item.round > 1);
+    if (!stitch || !mesh) throw new Error('generated stitch for color editing is missing');
+    window.__showStitchSelectionForTest(stitch, mesh);
+    return { round: stitch.round, position: stitch.position };
+  });
+
+  const card = page.locator('#stitch-selection-card');
+  await expect(card).toBeVisible();
+  const customColor = '#e85d3f';
+  await page.locator('#stitch-color-editor').fill(customColor);
+  const savedColor = await page.evaluate(({ round, position }) => {
+    const part = activeModel.parts[selectedPart];
+    return part.stitchColorOverrides?.[round + ':' + (position - 1)] || null;
+  }, selected);
+  expect(savedColor).toBe(customColor);
+
+  const renderedColor = await page.evaluate(({ round, position }) => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let range = null;
+    let mesh = null;
+    root.traverse(object => {
+      if (object.userData.crochetStitchTexture) {
+        mesh = object;
+        range = object.userData.stitchFaceRanges?.find(item => item.round === round && item.position === position) || null;
+      }
+    });
+    if (!mesh || !range) return null;
+    const index = mesh.geometry.getIndex();
+    const colors = mesh.geometry.getAttribute('color');
+    const vertex = index.getX(range.faceStart * 3);
+    return colors.getX(vertex) + ',' + colors.getY(vertex) + ',' + colors.getZ(vertex);
+  }, selected);
+  expect(renderedColor).not.toBeNull();
+
+  await page.locator('#reset-stitch-color').click();
+  const resetColor = await page.evaluate(({ round, position }) => {
+    const part = activeModel.parts[selectedPart];
+    return part.stitchColorOverrides?.[round + ':' + (position - 1)] || null;
+  }, selected);
+  expect(resetColor).toBeNull();
+  await expect(page.locator('#reset-stitch-color')).toBeDisabled();
+  await card.getByRole('button', { name: 'Close stitch selection' }).click();
+});
+
 test('individual 3D crochet stitches can change type and reset to the chart default', async ({ page }) => {
   await page.locator('.nav[data-page="designer3d"]').click();
   await page.locator('[data-menu-toggle="build"]').click();
