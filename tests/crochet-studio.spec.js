@@ -1045,3 +1045,45 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
   });
   expect(clearedHighlight).toBe(true);
 });
+
+
+test('individual 3D crochet stitches can change type and reset to the chart default', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Individual stitch editing test');
+  await page.locator('#addpart').click();
+
+  const selected = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let mesh = null;
+    root.traverse(object => {
+      if (object.userData.crochetStitchTexture && object.userData.stitchFaceRanges?.length) mesh = object;
+    });
+    const stitch = mesh?.userData?.stitchFaceRanges?.find(item => item.round > 1);
+    if (!stitch || !mesh) throw new Error('generated stitch for editing is missing');
+    window.__showStitchSelectionForTest(stitch, mesh);
+    return { round: stitch.round, position: stitch.position, originalType: stitch.stitch };
+  });
+
+  const labels = { sl: 'slip stitch', sc: 'single crochet', hdc: 'half double crochet', dc: 'double crochet', ch: 'chain', inc: 'increase', dec: 'decrease' };
+  const replacement = selected.originalType === 'dc' ? 'sc' : 'dc';
+  const card = page.locator('#stitch-selection-card');
+  await expect(card).toBeVisible();
+  await page.locator('#stitch-type-editor').selectOption(replacement);
+  await expect(card).toContainText(labels[replacement]);
+  const savedOverride = await page.evaluate(({ round, position }) => {
+    const part = activeModel.parts[selectedPart];
+    return part.stitchOverrides?.[round + ':' + (position - 1)] || null;
+  }, selected);
+  expect(savedOverride).toBe(replacement);
+
+  await page.locator('#reset-stitch-type').click();
+  await expect(card).toContainText(labels[selected.originalType]);
+  const resetOverride = await page.evaluate(({ round, position }) => {
+    const part = activeModel.parts[selectedPart];
+    return part.stitchOverrides?.[round + ':' + (position - 1)] || null;
+  }, selected);
+  expect(resetOverride).toBeNull();
+  await card.getByRole('button', { name: 'Close stitch selection' }).click();
+});
