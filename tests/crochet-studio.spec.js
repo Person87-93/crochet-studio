@@ -850,7 +850,7 @@ test('written pattern drafts show a transparent completeness checklist', async (
 });
 
 
-test('3D crochet surface adds lightweight V-shaped stitch definition for every generated stitch', async ({ page }) => {
+test('3D crochet surface adds batched raised stitch relief for every generated stitch', async ({ page }) => {
   await page.locator('.nav[data-page="designer3d"]').click();
   await page.locator('[data-menu-toggle="build"]').click();
   await page.locator('#partname').fill('Surface texture test body');
@@ -876,11 +876,11 @@ test('3D crochet surface adds lightweight V-shaped stitch definition for every g
   });
 
   expect(texture.result).not.toBeNull();
-  expect(texture.result.style).toBe('stitch-type-profile');
+  expect(texture.result.style).toBe('raised-stitch-relief');
   expect(texture.result.count).toBe(texture.expected);
   expect(texture.result.vertices).toBeGreaterThanOrEqual(texture.expected * 4);
   expect(texture.result.colors).toBe(texture.result.vertices);
-  expect(texture.result.materialOpacity).toBeCloseTo(0.3, 2);
+  expect(texture.result.materialOpacity).toBeCloseTo(0.42, 2);
 });
 
 
@@ -918,7 +918,7 @@ test('3D surface profiles vary by crochet stitch type', async ({ page }) => {
   });
 
   expect(profiles).not.toBeNull();
-  expect(profiles.style).toBe('stitch-type-profile');
+  expect(profiles.style).toBe('raised-stitch-relief');
   for (const stitch of ['sl', 'sc', 'hdc', 'dc', 'ch', 'dec']) {
     expect(profiles.counts[stitch]).toBeGreaterThan(0);
   }

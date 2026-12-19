@@ -858,7 +858,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  const topology=crochetRoundTopology(part);
  const linkedChart=savedCharts.find(c=>c.id===part.chartId);
  const chartPalette=Array.isArray(linkedChart?.yarns)?linkedChart.yarns:yarns;
- const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchMarkPositions=[],stitchMarkColors=[],stitchTypeCounts={};
+ const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchReliefPositions=[],stitchReliefColors=[],stitchReliefIndices=[],stitchTypeCounts={};
  let previousRowColor=null;
  const rows=topology.length,step=Math.PI/Math.max(1,rows);
  const lift=(point,amount)=>point.addScaledVector(point.clone().normalize(),amount);
@@ -901,27 +901,52 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    };
    const profile=markProfiles[stitch.stitch]||markProfiles.sc;
    stitchTypeCounts[stitch.stitch]=(stitchTypeCounts[stitch.stitch]||0)+1;
-   const markPoint=(theta,phi,offset=1.72)=>pointAt(theta,phi,thickness*offset);
-   const segments=[];
-   const left=markPoint(topTheta-topSpan*profile.width,markPhi);
-   const tip=markPoint(topTheta,markTipPhi,1.78+profile.depth);
-   const right=markPoint(topTheta+topSpan*profile.width,markPhi);
-   segments.push([left,tip],[tip,right]);
-   // Taller stitches receive one or two small horizontal return bars;
-   // slip stitches stay compact, while chain stitches get a narrow cross-link.
+   // Build shallow raised bands that follow the curved crochet surface.
+   // Each stitch is still batched into one mesh per part for predictable draw calls.
+   const addReliefBand=(startTheta,startPhi,endTheta,endPhi,widthScale=1,depthScale=1,archStart=0,archEnd=1)=>{
+    const samples=4,baseVertex=stitchReliefPositions.length/3;
+    const centers=[];
+    for(let sample=0;sample<=samples;sample++){
+     const t=sample/samples,arch=archStart+(archEnd-archStart)*t;
+     // Match the outer radius of the underlying yarn loop from its base to its crown.
+     const surfaceOffset=2.04+(loopHeight+.38)*Math.sin(arch*Math.PI/2);
+     centers.push(pointAt(
+      startTheta+(endTheta-startTheta)*t,
+      startPhi+(endPhi-startPhi)*t,
+      thickness*(surfaceOffset+profile.depth*depthScale*.08)
+     ));
+    }
+    centers.forEach((center,index)=>{
+     const before=centers[Math.max(0,index-1)],after=centers[Math.min(samples,index+1)];
+     const tangent=after.clone().sub(before).normalize();
+     const normal=center.clone().normalize();
+     let side=tangent.clone().cross(normal).normalize();
+     if(side.lengthSq()<.000001)side=new THREE.Vector3(1,0,0);
+     const raised=center.clone().addScaledVector(normal,thickness*.045*depthScale);
+     const halfWidth=thickness*.24*widthScale;
+     const left=raised.clone().addScaledVector(side,-halfWidth);
+     const right=raised.clone().addScaledVector(side,halfWidth);
+     [left,right].forEach(point=>{
+      stitchReliefPositions.push(point.x,point.y,point.z);
+      stitchReliefColors.push(markColor.r,markColor.g,markColor.b);
+     });
+     if(index<samples){
+      const a=baseVertex+index*2,b=a+1,c=a+2,d=a+3;
+      stitchReliefIndices.push(a,b,c,b,d,c);
+     }
+    });
+   };
+   const leftTheta=topTheta-topSpan*profile.width;
+   const rightTheta=topTheta+topSpan*profile.width;
+   addReliefBand(leftTheta,markPhi,topTheta,markTipPhi,profile.width/.24,1+profile.depth);
+   addReliefBand(topTheta,markTipPhi,rightTheta,markPhi,profile.width/.24,1+profile.depth,1,0);
+   // Taller stitches receive one or two shallow return bars.
    for(let bar=0;bar<profile.bars;bar++){
     const fraction=(bar+1)/(profile.bars+1);
     const phi=markPhi+(markTipPhi-markPhi)*fraction;
     const halfWidth=profile.width*(1-fraction*.55);
-    segments.push([
-     markPoint(topTheta-topSpan*halfWidth,phi,1.74+profile.depth*fraction),
-     markPoint(topTheta+topSpan*halfWidth,phi,1.74+profile.depth*fraction)
-    ]);
+    addReliefBand(topTheta-topSpan*halfWidth,phi,topTheta+topSpan*halfWidth,phi,halfWidth/.24,.8+profile.depth,fraction,fraction);
    }
-   segments.forEach(([from,to])=>[from,to].forEach(point=>{
-    stitchMarkPositions.push(point.x,point.y,point.z);
-    stitchMarkColors.push(markColor.r,markColor.g,markColor.b);
-   }));
    const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
    const points=[
     pointAt(startTheta,basePhi,thickness*1.02),
@@ -976,19 +1001,21 @@ function buildCrochetRows(type,color,group,selected,partId,part){
   const threadMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.94,metalness:0,emissive:selected?0x211a10:0x000000,emissiveIntensity:selected?.08:0});
   const yarn=new THREE.Mesh(geometry,threadMat);
   yarn.userData.partId=partId;yarn.userData.continuousYarnPath=true;yarn.userData.chartDriven=!!linkedChart;yarn.userData.crochetTopology=graphRows;yarn.userData.stitchGraph={nodes:[...new Set(graphRows.flatMap(row=>row.stitches.flatMap(stitch=>[...stitch.baseNodeIds,...stitch.stemNodeIds,stitch.topNodeId])))],edges:graphRows.flatMap(row=>row.stitches.flatMap(stitch=>stitch.edges)),rounds:graphRows.length};yarn.userData.physics=physics;yarn.userData.rendering={tubeRadius:thickness,radialSegments,tubularSegments,totalLength};yarn.renderOrder=1;group.add(yarn);
-  if(stitchMarkPositions.length){
-   const markGeometry=new THREE.BufferGeometry();
-   markGeometry.setAttribute('position',new THREE.Float32BufferAttribute(stitchMarkPositions,3));
-   markGeometry.setAttribute('color',new THREE.Float32BufferAttribute(stitchMarkColors,3));
-   const markMaterial=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.3,depthWrite:false,toneMapped:false});
-   const marks=new THREE.LineSegments(markGeometry,markMaterial);
-   marks.userData.partId=partId;
-   marks.userData.crochetStitchTexture=true;
-   marks.userData.stitchMarkCount=graphRows.reduce((total,row)=>total+row.stitches.length,0);
-   marks.userData.textureStyle='stitch-type-profile';
-   marks.userData.stitchTypeCounts={...stitchTypeCounts};
-   marks.renderOrder=2;
-   group.add(marks);
+  if(stitchReliefPositions.length){
+   const reliefGeometry=new THREE.BufferGeometry();
+   reliefGeometry.setAttribute('position',new THREE.Float32BufferAttribute(stitchReliefPositions,3));
+   reliefGeometry.setAttribute('color',new THREE.Float32BufferAttribute(stitchReliefColors,3));
+   reliefGeometry.setIndex(stitchReliefIndices);
+   reliefGeometry.computeVertexNormals();
+   const reliefMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0,transparent:true,opacity:.42,depthWrite:false,side:THREE.DoubleSide});
+   const relief=new THREE.Mesh(reliefGeometry,reliefMaterial);
+   relief.userData.partId=partId;
+   relief.userData.crochetStitchTexture=true;
+   relief.userData.stitchMarkCount=graphRows.reduce((total,row)=>total+row.stitches.length,0);
+   relief.userData.textureStyle='raised-stitch-relief';
+   relief.userData.stitchTypeCounts={...stitchTypeCounts};
+   relief.renderOrder=2;
+   group.add(relief);
   }
  }
 }
