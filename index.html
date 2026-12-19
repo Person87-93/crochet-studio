@@ -519,7 +519,7 @@ function showStitchSelection(stitch,mesh){
  clearStitchHighlight();
  const ranges=mesh?.userData?.stitchFaceRanges||[];
  const connected=(stitch.baseIndices||[]).map(baseIndex=>ranges.find(item=>item.round===stitch.round-1&&item.position===baseIndex+1)).filter(Boolean);
- const forward=(stitchFaceRanges||[]).filter(item=>item.round===stitch.round+1&&(item.baseIndices||[]).includes(stitch.position-1));
+ const forward=ranges.filter(item=>item.round===stitch.round+1&&(item.baseIndices||[]).includes(stitch.position-1));
  if(mesh?.userData?.crochetStitchTexture){
   const geometry=mesh.geometry,index=geometry.getIndex(),colors=geometry.getAttribute('color');
   if(index&&colors){
