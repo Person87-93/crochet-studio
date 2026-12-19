@@ -1541,3 +1541,29 @@ test('interactive controls expose a clear keyboard focus indicator', async ({ pa
   expect(focusStyle.outlineWidth).toBe('2px');
   expect(focusStyle.outlineColor).not.toBe('rgba(0, 0, 0, 0)');
 });
+
+
+test('creating and updating a project announces the saved result', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Toast test dragon');
+  await page.getByRole('button', { name: 'Save project' }).click();
+  const region = page.getByRole('region', { name: 'Workspace notifications' });
+  await expect(region.getByRole('status')).toContainText('Project created');
+  await expect(region).toContainText('Toast test dragon is saved in your project library.');
+
+  await page.locator('#editproject').click();
+  await page.locator('#projectname').fill('Updated toast dragon');
+  await page.getByRole('button', { name: 'Save project' }).click();
+  await expect(region.getByRole('status').filter({ hasText: 'Project updated' })).toContainText('Project updated');
+  await expect(region).toContainText('Updated toast dragon is saved in your project library.');
+});
+
+test('workspace notifications can be dismissed and automatically clear', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Dismissible project');
+  await page.getByRole('button', { name: 'Save project' }).click();
+  const toast = page.getByRole('status').filter({ hasText: 'Project created' });
+  await expect(toast).toBeVisible();
+  await toast.getByRole('button', { name: 'Dismiss notification' }).click();
+  await expect(toast).toHaveCount(0);
+});
