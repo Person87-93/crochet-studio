@@ -1865,7 +1865,7 @@ test('project overview aggregates stitch plans and yarn estimates across compone
   await expect(page.locator('#projectPlannedStitches')).toHaveText('0');
   await expect(page.locator('#projectPlanRows')).toHaveText('0');
   await expect(page.locator('#projectEstimatedYards')).toHaveText('105 yd');
-  await expect(page.locator('#projectWorkloadNote')).toContainText('2 stitch-plan rows across 2 components');
+  await expect(page.locator('#projectWorkloadNote')).toContainText('0 stitch-plan rows across 2 components');
 
   await page.locator('#components .component-card').filter({ hasText: 'Body' }).getByRole('button', { name: 'Stitch plan' }).click();
   await page.locator('#addplanrow').click();
