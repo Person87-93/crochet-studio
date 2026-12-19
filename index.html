@@ -494,6 +494,9 @@ const stitchSelectionTitle=document.createElement('strong');
 stitchSelectionTitle.style.cssText='display:block;font-size:13px;margin-bottom:5px;color:#e5d4b5';
 const stitchSelectionDetail=document.createElement('div');
 stitchSelectionDetail.style.cssText='color:#c3cdbf';
+const stitchRoundSummary=document.createElement('div');
+stitchRoundSummary.id='stitch-round-summary';
+stitchRoundSummary.style.cssText='margin-top:8px;padding:8px 9px;border:1px solid #39483c;border-radius:7px;background:#222c24;color:#cbd5c7;font-size:10px;line-height:1.55';
 const stitchTypeEditor=document.createElement('div');
 stitchTypeEditor.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end;margin-top:10px;padding-top:9px;border-top:1px solid #39483c';
 const stitchTypeLabel=document.createElement('label');
@@ -575,7 +578,7 @@ stitchAppearanceStatus.style.cssText='margin-top:4px;color:#9eac9e;font-size:9px
 stitchAppearanceTools.append(copyStitchAppearance,pasteStitchAppearance,applyRoundAppearance,resetRoundAppearance);
 const stitchAppearanceEditor=document.createElement('div');
 stitchAppearanceEditor.append(stitchAppearanceTools,stitchAppearanceStatus);
-stitchSelectionCard.append(stitchSelectionTitle,stitchSelectionDetail,stitchTypeEditor,stitchColorEditor,stitchAppearanceEditor,stitchConnectionList,stitchSelectionClose);
+stitchSelectionCard.append(stitchSelectionTitle,stitchSelectionDetail,stitchRoundSummary,stitchTypeEditor,stitchColorEditor,stitchAppearanceEditor,stitchConnectionList,stitchSelectionClose);
 el.parentElement.appendChild(stitchSelectionCard);
 let highlightedStitchMesh=null;
 function clearStitchHighlight(){
@@ -622,6 +625,16 @@ function showStitchSelection(stitch,mesh){
  const name=stitch.customName||({sl:'slip stitch',sc:'single crochet',hdc:'half double crochet',dc:'double crochet',ch:'chain',inc:'increase',dec:'decrease'}[stitch.stitch]||stitch.stitch);
  stitchSelectionTitle.textContent=name+' · round '+stitch.round+', stitch '+stitch.position;
  stitchSelectionDetail.textContent='Connects to base stitch '+(stitch.baseIndices||[]).map(index=>index+1).join(', ')+(stitch.customAbbr?' · '+stitch.customAbbr:'');
+ const roundRanges=ranges.filter(item=>item.round===stitch.round);
+ const typeCounts=roundRanges.reduce((counts,item)=>{const type=item.customName||item.stitch;counts[type]=(counts[type]||0)+1;return counts},{});
+ const typeSummary=Object.entries(typeCounts).map(([type,count])=>count+' '+type).join(', ');
+ const baseReferences=roundRanges.reduce((total,item)=>total+(item.baseIndices||[]).length,0);
+ const uniqueBaseStitches=new Set(roundRanges.flatMap(item=>(item.baseIndices||[]).map(index=>stitch.round-1+':'+index))).size;
+ stitchRoundSummary.dataset.round=String(stitch.round);
+ stitchRoundSummary.dataset.stitchCount=String(roundRanges.length);
+ stitchRoundSummary.dataset.baseReferenceCount=String(baseReferences);
+ stitchRoundSummary.dataset.uniqueBaseCount=String(uniqueBaseStitches);
+ stitchRoundSummary.textContent='round overview · '+roundRanges.length+' stitches · '+(typeSummary||'no stitch types recorded')+' · '+uniqueBaseStitches+' unique base stitches referenced ('+baseReferences+' total connections)';
  stitchConnectionList.replaceChildren();
  const addConnectionGroup=(label,items,direction)=>{
   if(!items.length)return;
