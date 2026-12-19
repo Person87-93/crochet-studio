@@ -18,6 +18,24 @@ test('project library layout preference persists after reload', async ({ page })
   await expect(gridView).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('last workspace page is restored after reload', async ({ page }) => {
+  await page.locator('.nav[data-page="yarn"]').click();
+  await expect(page.locator('#yarn')).toHaveClass(/show/);
+  await page.reload();
+  await expect(page.locator('#yarn')).toHaveClass(/show/);
+  await expect(page.locator('.nav[data-page="yarn"]')).toHaveAttribute('aria-current', 'page');
+});
+
+test('project detail does not replace the last restorable workspace page', async ({ page }) => {
+  await page.locator('.nav[data-page="projects"]').click();
+  const projectCard = page.locator('#library .project-card').first();
+  await expect(projectCard).toBeVisible();
+  await projectCard.click();
+  await expect(page.locator('#projectdetail')).toHaveClass(/show/);
+  await page.reload();
+  await expect(page.locator('#projects')).toHaveClass(/show/);
+});
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('Crochet Studio');
