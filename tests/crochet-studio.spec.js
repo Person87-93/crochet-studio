@@ -1798,7 +1798,7 @@ test('component cards show clear status, stitch-plan details, and direct workspa
 
   await page.locator('#addcomponent').click();
   await page.locator('#componentname').fill('Dragon wing');
-  await page.locator('#componenttype').fill('Wing');
+  await page.locator('#componenttype').selectOption('Appendage');
   await page.locator('#componentnotes').fill('two matching pieces');
   await page.locator('#componentstatus').selectOption('in-progress');
   await page.getByRole('button', { name: 'Save component' }).click();
