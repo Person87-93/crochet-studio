@@ -1712,3 +1712,41 @@ test('workspace help and command palette never stack and hand off focus cleanly'
   await expect(palette).toBeHidden();
   await expect(help).toBeHidden();
 });
+
+
+test('project detail shows an accessible progress overview and live component status breakdown', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Detail progress overview test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+
+  const progress = page.getByRole('progressbar', { name: 'Project component completion' });
+  await expect(progress).toHaveAttribute('aria-valuenow', '0');
+  await expect(page.locator('#detailProgressSummary')).toHaveText('Add components to track your progress.');
+
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Finished body');
+  await page.locator('#componentstatus').selectOption('completed');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Active wing');
+  await page.locator('#componentstatus').selectOption('in-progress');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Planned tail');
+  await page.locator('#componentstatus').selectOption('planned');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await expect(progress).toHaveAttribute('aria-valuenow', '33');
+  await expect(page.locator('#detailProgressPercent')).toHaveText('33%');
+  await expect(page.locator('#detailProgressSummary')).toHaveText('1 of 3 components complete');
+  await expect(page.locator('#completedComponentCount')).toHaveText('1');
+  await expect(page.locator('#startedComponentCount')).toHaveText('1');
+  await expect(page.locator('#plannedComponentCount')).toHaveText('1');
+  await expect(page.locator('#detailProgressFill')).toHaveCSS('width', /./);
+
+  await page.locator('.nav[data-page="projects"]').click();
+  await page.locator('#library .project-card').filter({ hasText: 'Detail progress overview test' }).click();
+  await expect(progress).toHaveAttribute('aria-valuenow', '33');
+});
