@@ -1455,3 +1455,34 @@ test('project dialog can be dismissed from its backdrop', async ({ page }) => {
   await expect(page.locator('#modal')).not.toHaveClass(/open/);
   await expect(page.locator('#new')).toBeFocused();
 });
+
+
+test('settings can switch sidebar layout and persist the preference', async ({ page }) => {
+  await page.locator('.nav[data-page="settings"]').click();
+  const app = page.locator('.app');
+  const toggle = page.getByRole('button', { name: 'Use compact sidebar' });
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(app).toHaveClass(/sidebar-compact/);
+  await expect(page.getByRole('button', { name: 'Use full sidebar' })).toBeVisible();
+  await expect(page.locator('#sidebarToggle')).toHaveAttribute('aria-label', 'Expand sidebar');
+
+  await page.reload();
+  await page.locator('.nav[data-page="settings"]').click();
+  await expect(app).toHaveClass(/sidebar-compact/);
+  await expect(page.getByRole('button', { name: 'Use full sidebar' })).toBeVisible();
+});
+
+test('reduced motion preference updates the interface and persists after reload', async ({ page }) => {
+  await page.locator('.nav[data-page="settings"]').click();
+  const preference = page.getByRole('checkbox', { name: 'Reduce motion' });
+  await expect(preference).not.toBeChecked();
+  await preference.check();
+  await expect(page.locator('html')).toHaveClass(/reduce-motion/);
+  await expect(page.locator('#appearanceStatus')).toContainText('reduced motion is on');
+
+  await page.reload();
+  await page.locator('.nav[data-page="settings"]').click();
+  await expect(page.getByRole('checkbox', { name: 'Reduce motion' })).toBeChecked();
+  await expect(page.locator('html')).toHaveClass(/reduce-motion/);
+});
