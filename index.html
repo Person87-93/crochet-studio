@@ -519,6 +519,7 @@ function showStitchSelection(stitch,mesh){
  clearStitchHighlight();
  const ranges=mesh?.userData?.stitchFaceRanges||[];
  const connected=(stitch.baseIndices||[]).map(baseIndex=>ranges.find(item=>item.round===stitch.round-1&&item.position===baseIndex+1)).filter(Boolean);
+ const forward=(stitchFaceRanges||[]).filter(item=>item.round===stitch.round+1&&(item.baseIndices||[]).includes(stitch.position-1));
  if(mesh?.userData?.crochetStitchTexture){
   const geometry=mesh.geometry,index=geometry.getIndex(),colors=geometry.getAttribute('color');
   if(index&&colors){
@@ -537,21 +538,30 @@ function showStitchSelection(stitch,mesh){
  stitchSelectionTitle.textContent=name+' · round '+stitch.round+', stitch '+stitch.position;
  stitchSelectionDetail.textContent='Connects to base stitch '+(stitch.baseIndices||[]).map(index=>index+1).join(', ')+(stitch.customAbbr?' · '+stitch.customAbbr:'');
  stitchConnectionList.replaceChildren();
- if(connected.length){
-  connected.forEach(range=>{
+ const addConnectionGroup=(label,items,direction)=>{
+  if(!items.length)return;
+  const heading=document.createElement('div');
+  heading.textContent=label;
+  heading.style.cssText='flex:1 0 100%;margin-top:5px;color:#b7c5b3;font-size:10px;font-weight:700';
+  stitchConnectionList.appendChild(heading);
+  items.forEach(range=>{
    const button=document.createElement('button');
    const baseName=range.customName||({sl:'slip stitch',sc:'single crochet',hdc:'half double crochet',dc:'double crochet',ch:'chain',inc:'increase',dec:'decrease'}[range.stitch]||range.stitch);
    button.type='button';
    button.dataset.connectedStitch='true';
+   button.dataset.connectionDirection=direction;
    button.textContent=baseName+' · round '+range.round+', stitch '+range.position;
-   button.title='Inspect this connected base stitch';
+   button.title=direction==='previous'?'Inspect the previous-round base stitch':'Inspect a stitch built on this stitch';
    button.style.cssText='border:1px solid #647b70;border-radius:6px;padding:5px 8px;background:#26372f;color:#dce9df;font:11px system-ui,sans-serif;cursor:pointer';
    button.addEventListener('click',()=>showStitchSelection(range,mesh));
    stitchConnectionList.appendChild(button);
   });
- }else{
+ };
+ addConnectionGroup('previous-round base stitches',connected,'previous');
+ addConnectionGroup('next-round stitches built on this stitch',forward,'next');
+ if(!connected.length&&!forward.length){
   const empty=document.createElement('span');
-  empty.textContent='No previous-round base stitches recorded.';
+  empty.textContent='No connected stitches recorded.';
   empty.style.color='#9eac9e';
   stitchConnectionList.appendChild(empty);
  }
