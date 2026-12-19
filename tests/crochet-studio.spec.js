@@ -880,6 +880,7 @@ test('mobile navigation opens as a drawer and closes after navigation or Escape'
   await expect(page.locator('#patterns')).toHaveClass(/show/);
   await expect(app).not.toHaveClass(/mobile-nav-open/);
   await expect(page.locator('.nav[data-page="patterns"]')).toHaveAttribute('aria-current', 'page');
+  await expect(toggle).toBeFocused();
 
   await toggle.click();
   await page.keyboard.press('Escape');
