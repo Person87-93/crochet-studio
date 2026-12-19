@@ -1339,3 +1339,22 @@ test('dashboard gives first-time users a clear project creation path', async ({ 
   await expect(page.locator('#modal')).toHaveClass(/open/);
   await expect(page.locator('#projectname')).toBeFocused();
 });
+
+test('project library switches between grid and list layouts without losing search or sort', async ({ page }) => {
+  await page.locator('.nav[data-page="projects"]').click();
+  const library = page.locator('#library');
+  const listButton = page.getByRole('button', { name: 'List view' });
+  const gridButton = page.getByRole('button', { name: 'Grid view' });
+  await listButton.click();
+  await expect(library).toHaveClass(/list-view/);
+  await expect(listButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(gridButton).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#projectSort').selectOption('name-asc');
+  await page.locator('#search').fill('creature');
+  await expect(library.locator('.project-card')).toHaveCount(3);
+  await expect(library).toHaveClass(/list-view/);
+  await gridButton.click();
+  await expect(library).not.toHaveClass(/list-view/);
+  await expect(gridButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(library.locator('.project-card')).toHaveCount(3);
+});
