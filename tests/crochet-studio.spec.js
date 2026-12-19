@@ -22,7 +22,6 @@ test('3D engine loads only when the 3D workspace opens', async ({ page }) => {
   expect(await page.evaluate(() => typeof window.THREE)).toBe('undefined');
 
   await page.locator('.nav[data-page="designer3d"]').click();
-  await page.locator('.nav[data-page="designer3d"]').click();
   await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
 });
 
@@ -1301,4 +1300,17 @@ test('responsive workspace toolbars remain inside the viewport on phone-sized sc
     viewport: window.innerWidth
   }));
   expect(threeD.right).toBeLessThanOrEqual(threeD.viewport + 1);
+});
+
+
+test('dashboard gives first-time users a clear project creation path', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('crochetStudioProjects', JSON.stringify([])));
+  await page.reload();
+
+  const emptyState = page.locator('#recent .empty-state');
+  await expect(emptyState).toBeVisible();
+  await expect(emptyState.getByRole('heading', { name: 'your workspace is ready' })).toBeVisible();
+  await emptyState.getByRole('button', { name: /create your first project/i }).click();
+  await expect(page.locator('#modal')).toHaveClass(/open/);
+  await expect(page.locator('#projectname')).toBeFocused();
 });
