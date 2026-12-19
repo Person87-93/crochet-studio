@@ -1969,7 +1969,8 @@ test('project detail and component actions remain usable on phone-sized screens'
   await page.locator('#new').click();
   await page.locator('#projectname').fill('Phone layout test');
   await page.getByRole('button', { name: 'Save project' }).click();
-  await page.locator('#library [data-open]').filter({ hasText: 'Phone layout test' }).click();
+  await page.locator('.nav[data-page="projects"]').click();
+  await page.locator('#library .project-card').filter({ hasText: 'Phone layout test' }).click();
   await page.locator('#addcomponent').click();
   await page.locator('#componentname').fill('Body');
   await page.getByRole('button', { name: 'Save component' }).click();
