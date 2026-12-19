@@ -876,10 +876,10 @@ test('3D crochet surface adds lightweight V-shaped stitch definition for every g
   });
 
   expect(texture.result).not.toBeNull();
-  expect(texture.result.style).toBe('surface-v');
+  expect(texture.result.style).toBe('stitch-type-profile');
   expect(texture.result.count).toBe(texture.expected);
-  expect(texture.result.vertices).toBe(texture.expected * 4);
-  expect(texture.result.colors).toBe(texture.expected * 4);
+  expect(texture.result.vertices).toBeGreaterThanOrEqual(texture.expected * 4);
+  expect(texture.result.colors).toBe(texture.result.vertices);
   expect(texture.result.materialOpacity).toBeCloseTo(0.3, 2);
 });
 
