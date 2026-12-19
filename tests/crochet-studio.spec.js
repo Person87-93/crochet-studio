@@ -2010,15 +2010,18 @@ test('3D control dock stays usable and its menus fit on narrow phones', async ({
   const dock = page.locator('#designer3d #controlDock');
   await expect(dock).toBeVisible();
 
-  const controls = await dock.locator('.dock-btn').evaluateAll(buttons => buttons.map(button => {
-    const rect = button.getBoundingClientRect();
-    return { height: rect.height, right: rect.right, left: rect.left };
+  const dockMeasurements = await dock.locator('.dock-btn').evaluateAll(buttons => ({
+    viewport: window.innerWidth,
+    controls: buttons.map(button => {
+      const rect = button.getBoundingClientRect();
+      return { height: rect.height, right: rect.right, left: rect.left };
+    })
   }));
-  expect(controls.length).toBeGreaterThan(8);
-  for (const control of controls) {
+  expect(dockMeasurements.controls.length).toBeGreaterThan(8);
+  for (const control of dockMeasurements.controls) {
     expect(control.height).toBeGreaterThanOrEqual(42);
     expect(control.left).toBeGreaterThanOrEqual(0);
-    expect(control.right).toBeLessThanOrEqual(window.innerWidth + 1);
+    expect(control.right).toBeLessThanOrEqual(dockMeasurements.viewport + 1);
   }
 
   await page.locator('[data-menu-toggle="build"]').click();
