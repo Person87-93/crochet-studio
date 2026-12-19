@@ -1925,3 +1925,40 @@ test('workspace header keeps navigation and primary actions usable on narrow scr
   await expect(page.locator('#yarn')).toBeVisible();
   await expect(page.locator('.app')).not.toHaveClass(/mobile-nav-open/);
 });
+
+
+test('workspace pages share consistent surface and control design tokens', async ({ page }) => {
+  const designTokens = await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    return {
+      cardRadius: root.getPropertyValue('--radius-card').trim(),
+      controlHeight: root.getPropertyValue('--control-height').trim(),
+      raisedSurface: root.getPropertyValue('--surface-raised').trim()
+    };
+  });
+
+  expect(designTokens).toEqual({
+    cardRadius: '12px',
+    controlHeight: '36px',
+    raisedSurface: '#252d27'
+  });
+
+  const destinations = ['dashboard', 'projects', 'yarn', 'designer2d', 'stitches', 'patterns', 'settings'];
+  for (const destination of destinations) {
+    await page.locator(`.nav[data-page="${destination}"]`).click();
+    const visiblePanel = page.locator(`#${destination} .panel:visible`).first();
+    if (await visiblePanel.count()) {
+      await expect(visiblePanel).toHaveCSS('border-top-left-radius', '12px');
+      await expect(visiblePanel).toHaveCSS('background-color', 'rgb(32, 38, 34)');
+    }
+  }
+});
+
+test('workspace form controls retain a clear keyboard focus indicator', async ({ page }) => {
+  await page.locator('.nav[data-page="yarn"]').click();
+  const control = page.locator('#yarn input:visible').first();
+  await expect(control).toBeVisible();
+  await control.focus();
+  await expect(control).toHaveCSS('outline-style', 'solid');
+  await expect(control).toHaveCSS('outline-width', '2px');
+});
