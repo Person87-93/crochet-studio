@@ -1388,3 +1388,41 @@ test('workspace command palette supports arrow selection, create project, and Es
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Workspace commands' })).toBeHidden();
 });
+
+
+test('mobile navigation behaves as an accessible modal drawer with contained keyboard focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const toggle = page.locator('#mobileNavToggle');
+  const drawer = page.locator('#primaryNavigation');
+  const main = page.locator('.main');
+
+  await toggle.click();
+  await expect(drawer).toHaveAttribute('role', 'dialog');
+  await expect(drawer).toHaveAttribute('aria-modal', 'true');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(main).toHaveJSProperty('inert', true);
+  await expect(page.locator('#sidebarToggle')).toBeFocused();
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('.nav[data-page="settings"]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#sidebarToggle')).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(drawer).not.toHaveAttribute('role', 'dialog');
+  await expect(drawer).not.toHaveAttribute('aria-modal');
+  await expect(main).toHaveJSProperty('inert', false);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+});
+
+test('mobile navigation backdrop closes the drawer and restores the page controls', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#mobileNavToggle').click();
+  await expect(page.locator('#mobileNavBackdrop')).toHaveAttribute('aria-hidden', 'false');
+  await page.locator('#mobileNavBackdrop').click({ force: true });
+  await expect(page.locator('.app')).not.toHaveClass(/mobile-nav-open/);
+  await expect(page.locator('#mobileNavBackdrop')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('.main')).toHaveJSProperty('inert', false);
+  await expect(page.locator('#mobileNavToggle')).toBeFocused();
+});
