@@ -1901,3 +1901,27 @@ test('dashboard workspace summary reflects project and component progress', asyn
   await expect(page.locator('#dashboardCompletedCount')).toHaveText(String(initialCompleted + 1));
   await expect(page.locator('#dashboardActiveCount')).toHaveText(String(initialActive));
 });
+test('workspace header keeps navigation and primary actions usable on narrow screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const header = page.locator('.top');
+  await expect(header).toBeVisible();
+  await expect(page.locator('#mobileNavToggle')).toBeVisible();
+  await expect(page.locator('#search')).toBeVisible();
+  await expect(page.locator('#new')).toBeVisible();
+
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    header: document.querySelector('.top').getBoundingClientRect().width,
+    actions: document.querySelector('.top .actions').getBoundingClientRect().width
+  }));
+  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+  expect(dimensions.actions).toBeLessThanOrEqual(dimensions.header + 1);
+
+  await page.locator('#mobileNavToggle').click();
+  await expect(page.locator('.app')).toHaveClass(/mobile-nav-open/);
+  await expect(page.locator('#mobileNavToggle')).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#primaryNavigation [data-page="yarn"]').click();
+  await expect(page.locator('#yarn')).toBeVisible();
+  await expect(page.locator('.app')).not.toHaveClass(/mobile-nav-open/);
+});
