@@ -858,7 +858,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  const topology=crochetRoundTopology(part);
  const linkedChart=savedCharts.find(c=>c.id===part.chartId);
  const chartPalette=Array.isArray(linkedChart?.yarns)?linkedChart.yarns:yarns;
- const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchReliefPositions=[],stitchReliefColors=[],stitchReliefIndices=[],stitchTypeCounts={};let topLoopCount=0,stitchOpeningCount=0,stitchOpeningVertexCount=0,stitchOpeningTriangleCount=0;
+ const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchReliefPositions=[],stitchReliefColors=[],stitchReliefIndices=[],stitchTypeCounts={};let topLoopCount=0,stitchOpeningCount=0,stitchOpeningVertexCount=0,stitchOpeningTriangleCount=0,stitchLegCount=0;
  let previousRowColor=null;
  const rows=topology.length,step=Math.PI/Math.max(1,rows);
  const lift=(point,amount)=>point.addScaledVector(point.clone().normalize(),amount);
@@ -983,6 +983,12 @@ function buildCrochetRows(type,color,group,selected,partId,part){
     stitchOpeningTriangleCount+=segments*3;
    };
    addOpeningCavity(topTheta,loopPhi,topSpan,step);
+   // Give each stitch two subtle raised legs that connect its base to the
+   // paired top loops, making the fabric read as connected vertical columns.
+   const legColor=markColor.clone().lerp(threadColor,.38);
+   addReliefBand(startTheta+baseSpan*.12,basePhi+step*.08,topTheta-loopHalfSpan,loopPhi-step*.018,.58,.62,0,1,legColor);
+   addReliefBand(endTheta-baseSpan*.12,basePhi+step*.08,topTheta+loopHalfSpan,loopPhi+step*.018,.58,.62,0,1,legColor);
+   stitchLegCount+=2;
    topLoopCount++;stitchOpeningCount++;
    const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
    const points=[
@@ -1056,6 +1062,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    relief.userData.stitchOpeningCount=stitchOpeningCount;
    relief.userData.stitchOpeningVertexCount=stitchOpeningVertexCount;
    relief.userData.stitchOpeningTriangleCount=stitchOpeningTriangleCount;
+   relief.userData.stitchLegCount=stitchLegCount;
    relief.renderOrder=2;
    group.add(relief);
   }
