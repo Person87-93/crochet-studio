@@ -1426,3 +1426,32 @@ test('mobile navigation backdrop closes the drawer and restores the page control
   await expect(page.locator('.main')).toHaveJSProperty('inert', false);
   await expect(page.locator('#mobileNavToggle')).toBeFocused();
 });
+
+
+test('project dialog exposes modal semantics, traps keyboard focus, and restores its opener', async ({ page }) => {
+  const opener = page.locator('#new');
+  await opener.click();
+  const dialog = page.locator('#modal .modal');
+  await expect(dialog).toHaveAttribute('role', 'dialog');
+  await expect(dialog).toHaveAttribute('aria-modal', 'true');
+  await expect(dialog).toHaveAttribute('aria-labelledby', 'modaltitle');
+  await expect(page.locator('#modal')).toHaveAttribute('aria-hidden', 'false');
+  await expect(page.locator('#projectname')).toBeFocused();
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Save project' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#projectname')).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modal')).not.toHaveClass(/open/);
+  await expect(page.locator('#modal')).toHaveAttribute('aria-hidden', 'true');
+  await expect(opener).toBeFocused();
+});
+
+test('project dialog can be dismissed from its backdrop', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#modal').click({ position: { x: 8, y: 8 } });
+  await expect(page.locator('#modal')).not.toHaveClass(/open/);
+  await expect(page.locator('#new')).toBeFocused();
+});
