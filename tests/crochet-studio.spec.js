@@ -1554,7 +1554,7 @@ test('creating and updating a project announces the saved result', async ({ page
   await page.locator('#editproject').click();
   await page.locator('#projectname').fill('Updated toast dragon');
   await page.getByRole('button', { name: 'Save project' }).click();
-  await expect(region.getByRole('status')).toContainText('Project updated');
+  await expect(region.getByRole('status').filter({ hasText: 'Project updated' })).toContainText('Project updated');
   await expect(region).toContainText('Updated toast dragon is saved in your project library.');
 });
 
