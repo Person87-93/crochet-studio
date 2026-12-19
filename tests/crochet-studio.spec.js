@@ -1,3 +1,5 @@
+const { test, expect } = require('@playwright/test');
+
 test('project library layout preference persists after reload', async ({ page }) => {
   await page.locator('[data-page="projects"]').click();
   const listView = page.getByRole('button', { name: 'List view' });
@@ -15,8 +17,6 @@ test('project library layout preference persists after reload', async ({ page })
   await page.locator('[data-page="projects"]').click();
   await expect(gridView).toHaveAttribute('aria-pressed', 'true');
 });
-
-const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
