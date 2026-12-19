@@ -1365,8 +1365,9 @@ test('workspace command palette opens with Ctrl+K, filters destinations, and nav
   await expect(dialog).toBeVisible();
   const search = page.getByRole('searchbox', { name: 'Search commands' });
   await search.fill('stitch');
-  await expect(page.locator('#commandPaletteList .command-palette-item')).toHaveCount(1);
+  await expect(page.locator('#commandPaletteList .command-palette-item')).toHaveCount(2);
   await expect(page.locator('#commandPaletteList')).toContainText('Stitch library');
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.locator('#stitches')).toBeVisible();
   await expect(dialog).toBeHidden();
