@@ -1358,3 +1358,33 @@ test('project library switches between grid and list layouts without losing sear
   await expect(gridButton).toHaveAttribute('aria-pressed', 'true');
   await expect(library.locator('.project-card')).toHaveCount(3);
 });
+
+test('workspace command palette opens with Ctrl+K, filters destinations, and navigates by keyboard', async ({ page }) => {
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', { name: 'Workspace commands' });
+  await expect(dialog).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Search commands' });
+  await search.fill('stitch');
+  await expect(page.locator('#commandPaletteList .command-palette-item')).toHaveCount(2);
+  await expect(page.locator('#commandPaletteList')).toContainText('Stitch library');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#stitches')).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
+test('workspace command palette supports arrow selection, create project, and Escape dismissal', async ({ page }) => {
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('searchbox', { name: 'Search commands' });
+  await search.fill('create a new project');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#modal')).toHaveClass(/open/);
+  await expect(page.locator('#projectname')).toBeFocused();
+  await page.locator('#cancel').click();
+
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog', { name: 'Workspace commands' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Workspace commands' })).toBeHidden();
+});
