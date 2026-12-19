@@ -986,6 +986,11 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
   await expect(card).toContainText('stitch ' + firstStitch.position);
   await expect(card).toContainText('Connects to base stitch');
   await expect(card).toHaveAttribute('data-selected', 'true');
+  const connectedButton = card.locator('[data-connected-stitch]').first();
+  await expect(connectedButton).toBeVisible();
+  await connectedButton.click();
+  await expect(card).toContainText('round ' + (firstStitch.round - 1));
+  await expect(card).toContainText('stitch ' + (firstStitch.baseIndices[0] + 1));
   const highlightState = await page.evaluate(() => {
     const part = activeModel.parts[selectedPart];
     const root = findPartGroup(part.id);
