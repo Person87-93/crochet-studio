@@ -858,7 +858,7 @@ function buildCrochetRows(type,color,group,selected,partId,part){
  const topology=crochetRoundTopology(part);
  const linkedChart=savedCharts.find(c=>c.id===part.chartId);
  const chartPalette=Array.isArray(linkedChart?.yarns)?linkedChart.yarns:yarns;
- const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchReliefPositions=[],stitchReliefColors=[],stitchReliefIndices=[],stitchTypeCounts={};let topLoopCount=0,stitchOpeningCount=0;
+ const yarnPath=[],pathColors=[],pathFixed=[],graphRows=[],stitchReliefPositions=[],stitchReliefColors=[],stitchReliefIndices=[],stitchTypeCounts={};let topLoopCount=0,stitchOpeningCount=0,stitchOpeningVertexCount=0,stitchOpeningTriangleCount=0;
  let previousRowColor=null;
  const rows=topology.length,step=Math.PI/Math.max(1,rows);
  const lift=(point,amount)=>point.addScaledVector(point.clone().normalize(),amount);
@@ -952,9 +952,37 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    const loopPhi=topPhi-step*.025,loopHalfSpan=topSpan*.13;
    addReliefBand(topTheta-loopHalfSpan,loopPhi-step*.018,topTheta+loopHalfSpan,loopPhi-step*.018,.42,.55,1,1);
    addReliefBand(topTheta-loopHalfSpan,loopPhi+step*.018,topTheta+loopHalfSpan,loopPhi+step*.018,.42,.55,1,1);
-   // A darker, slightly recessed center marks the opening beneath the paired top loops.
-   const openingColor=threadColor.clone().lerp(new THREE.Color('#000000'),.48);
-   addReliefBand(topTheta-topSpan*.065,loopPhi,topTheta+topSpan*.065,loopPhi,.2,-.18,1,1,openingColor);
+   // Build a shallow recessed oval beneath the paired loops. Concentric
+   // rings create a soft cavity instead of a flat dark stripe.
+   const addOpeningCavity=(theta,phi,span,rowStep)=>{
+    const segments=12,baseVertex=stitchReliefPositions.length/3;
+    const surfaceOffset=2.04+(loopHeight+.38);
+    const edgeColor=threadColor.clone().lerp(new THREE.Color('#000000'),.5);
+    const centerColor=threadColor.clone().lerp(new THREE.Color('#000000'),.78);
+    const center=pointAt(theta,phi,thickness*(surfaceOffset-.2));
+    stitchReliefPositions.push(center.x,center.y,center.z);
+    stitchReliefColors.push(centerColor.r,centerColor.g,centerColor.b);
+    [[.52,.145,centerColor.clone().lerp(edgeColor,.28)],[1,.075,edgeColor]].forEach(([radius,depth,tint],ringIndex)=>{
+     for(let segment=0;segment<segments;segment++){
+      const angle=segment/segments*Math.PI*2;
+      const point=pointAt(
+       theta+Math.cos(angle)*span*.075*radius,
+       phi+Math.sin(angle)*rowStep*.055*radius,
+       thickness*(surfaceOffset-depth)
+      );
+      stitchReliefPositions.push(point.x,point.y,point.z);
+      stitchReliefColors.push(tint.r,tint.g,tint.b);
+     }
+    });
+    for(let segment=0;segment<segments;segment++){
+     const next=(segment+1)%segments,inner=baseVertex+1,outer=baseVertex+1+segments;
+     stitchReliefIndices.push(baseVertex,inner+segment,inner+next);
+     stitchReliefIndices.push(inner+segment,outer+segment,outer+next,inner+segment,outer+next,inner+next);
+    }
+    stitchOpeningVertexCount+=1+segments*2;
+    stitchOpeningTriangleCount+=segments*3;
+   };
+   addOpeningCavity(topTheta,loopPhi,topSpan,step);
    topLoopCount++;stitchOpeningCount++;
    const stemStart=midBase+(topTheta-midBase)*.58,stemEnd=midBase+(topTheta-midBase)*.76;
    const points=[
@@ -1026,6 +1054,8 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    relief.userData.topLoopCount=topLoopCount;
    relief.userData.topLoopBandCount=topLoopCount*2;
    relief.userData.stitchOpeningCount=stitchOpeningCount;
+   relief.userData.stitchOpeningVertexCount=stitchOpeningVertexCount;
+   relief.userData.stitchOpeningTriangleCount=stitchOpeningTriangleCount;
    relief.renderOrder=2;
    group.add(relief);
   }
