@@ -1805,8 +1805,8 @@ const commandPaletteMarkup='<div class="command-palette-backdrop" id="commandPal
 const shortcutsHelpMarkup='<div class="command-palette-backdrop" id="shortcutsHelpBackdrop" aria-hidden="true"><section class="command-palette shortcuts-help" role="dialog" aria-modal="true" aria-labelledby="shortcutsHelpTitle"><div class="command-palette-search"><strong id="shortcutsHelpTitle">Keyboard shortcuts</strong><button class="btn" id="closeShortcutsHelp" type="button" aria-label="Close keyboard shortcuts">×</button></div><div class="shortcut-list"><div><span>Open command palette</span><kbd>Ctrl</kbd><kbd>K</kbd></div><div><span>Show keyboard shortcuts</span><kbd>?</kbd></div><div><span>Move through command results</span><kbd>↑</kbd><kbd>↓</kbd></div><div><span>Run selected command</span><kbd>Enter</kbd></div><div><span>Close an open overlay</span><kbd>Esc</kbd></div></div><p class="command-palette-footer">On Mac, use <kbd>⌘</kbd> instead of Ctrl.</p></section></div>';
 document.body.insertAdjacentHTML('beforeend',shortcutsHelpMarkup);
 const shortcutsHelpBackdrop=$('shortcutsHelpBackdrop'),shortcutsHelpOpener=$('shortcutsHelp');
-function openShortcutsHelp(){shortcutsHelpBackdrop.classList.add('open');shortcutsHelpBackdrop.setAttribute('aria-hidden','false');$('closeShortcutsHelp').focus()}
-function closeShortcutsHelp(){shortcutsHelpBackdrop.classList.remove('open');shortcutsHelpBackdrop.setAttribute('aria-hidden','true');if(shortcutsHelpOpener?.isConnected)shortcutsHelpOpener.focus()}
+function openShortcutsHelp(){if(commandPaletteBackdrop?.classList.contains('open'))closeCommandPalette(false);shortcutsHelpBackdrop.classList.add('open');shortcutsHelpBackdrop.setAttribute('aria-hidden','false');$('closeShortcutsHelp').focus()}
+function closeShortcutsHelp(restoreFocus=true){shortcutsHelpBackdrop.classList.remove('open');shortcutsHelpBackdrop.setAttribute('aria-hidden','true');if(restoreFocus&&shortcutsHelpOpener?.isConnected)shortcutsHelpOpener.focus()}
 shortcutsHelpOpener?.addEventListener('click',openShortcutsHelp);
 $('closeShortcutsHelp').addEventListener('click',closeShortcutsHelp);
 shortcutsHelpBackdrop.addEventListener('click',event=>{if(event.target===shortcutsHelpBackdrop)closeShortcutsHelp()});
@@ -1835,6 +1835,7 @@ function renderCommandPalette(){
 }
 let commandPaletteOpener=null;
 function openCommandPalette(){
+ if(shortcutsHelpBackdrop.classList.contains('open'))closeShortcutsHelp(false);
  commandPaletteOpener=document.activeElement;
  commandPaletteBackdrop.classList.add('open');commandPaletteBackdrop.setAttribute('aria-hidden','false');commandPaletteSearch.value='';commandPaletteIndex=0;renderCommandPalette();commandPaletteSearch.focus();
 }

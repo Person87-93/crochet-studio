@@ -1690,3 +1690,25 @@ test('question mark opens keyboard shortcuts help when not typing', async ({ pag
   await page.getByRole('button', { name: 'Close keyboard shortcuts' }).click();
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).not.toBeVisible();
 });
+
+
+test('workspace help and command palette never stack and hand off focus cleanly', async ({ page }) => {
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', { name: 'Workspace commands' });
+  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(palette).toBeVisible();
+
+  await page.evaluate(() => openShortcutsHelp());
+  await expect(palette).toBeHidden();
+  await expect(help).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Close keyboard shortcuts' })).toBeFocused();
+
+  await page.evaluate(() => openCommandPalette());
+  await expect(help).toBeHidden();
+  await expect(palette).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search commands' })).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(help).toBeHidden();
+});
