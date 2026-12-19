@@ -153,6 +153,21 @@ test('form controls across design tools have accessible names', async ({ page })
   expect(unnamedControls).toEqual([]);
 });
 
+test('mobile navigation locks background scrolling and restores it when closed', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#mobileNavToggle').click();
+
+  await expect(page.locator('.app')).toHaveClass(/mobile-nav-open/);
+  await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
+  await expect(page.locator('#mobileNavToggle')).toHaveAttribute('aria-expanded', 'true');
+
+  await page.keyboard.press('Escape');
+
+  await expect(page.locator('.app')).not.toHaveClass(/mobile-nav-open/);
+  await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+  await expect(page.locator('#mobileNavToggle')).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('workspace sections do not cause page-level horizontal overflow on mobile', async ({ page }) => {
   const destinations = [
     'dashboard',
