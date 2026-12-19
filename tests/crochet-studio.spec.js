@@ -1015,6 +1015,27 @@ test('clicking a 3D crochet stitch pins its inspection details until dismissed',
   await expect(card).toContainText('round ' + firstStitch.round);
   await expect(card).toContainText('stitch ' + firstStitch.position);
   await expect(card).toContainText('Connects to base stitch');
+  const roundSummary = await page.locator('#stitch-round-summary').evaluate(element => ({
+    round: Number(element.dataset.round),
+    stitchCount: Number(element.dataset.stitchCount),
+    baseReferenceCount: Number(element.dataset.baseReferenceCount),
+    uniqueBaseCount: Number(element.dataset.uniqueBaseCount),
+    text: element.textContent
+  }));
+  const expectedRoundSummary = await page.evaluate(round => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let ranges = [];
+    root.traverse(object => { if (object.userData.crochetStitchTexture) ranges = object.userData.stitchFaceRanges || []; });
+    const roundRanges = ranges.filter(item => item.round === round);
+    const bases = roundRanges.flatMap(item => (item.baseIndices || []).map(index => (round - 1) + ':' + index));
+    return { count: roundRanges.length, references: bases.length, unique: new Set(bases).size };
+  }, firstStitch.round);
+  expect(roundSummary.round).toBe(firstStitch.round);
+  expect(roundSummary.stitchCount).toBe(expectedRoundSummary.count);
+  expect(roundSummary.baseReferenceCount).toBe(expectedRoundSummary.references);
+  expect(roundSummary.uniqueBaseCount).toBe(expectedRoundSummary.unique);
+  expect(roundSummary.text).toContain('round overview');
   await expect(card).toHaveAttribute('data-selected', 'true');
   const highlightState = await page.evaluate(() => {
     const part = activeModel.parts[selectedPart];
