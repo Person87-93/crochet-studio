@@ -86,6 +86,54 @@
  .app.mobile-nav-open~.mobile-nav-backdrop{opacity:1;pointer-events:auto}
 }
 @media(prefers-reduced-motion:reduce){.side,.mobile-nav-backdrop{transition:none!important}}
+
+/* Responsive workspace polish: keep page actions and editor controls usable at narrow widths. */
+@media(max-width:760px){
+ .content{width:100%;min-width:0}
+ .heading{width:100%;align-items:stretch}
+ .heading>div:first-child{min-width:0;max-width:100%}
+ .heading h1{overflow-wrap:anywhere}
+ .heading .actions{width:100%;max-width:100%;min-width:0;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px}
+ .heading .actions>.btn,.heading .actions>input:not([type=file]),.heading .actions>select{flex:1 1 auto;min-width:0;max-width:100%}
+ .heading .actions>span{flex:1 1 100%;min-width:0}
+ .subhead{align-items:flex-start;flex-wrap:wrap;gap:10px}
+ .subhead>div{flex:1 1 220px;min-width:0}
+ .detailhead{align-items:flex-start;flex-wrap:wrap;gap:12px}
+ .detailgrid{grid-template-columns:minmax(0,1fr)!important}
+ .detailgrid>.panel,.page>.panel{min-width:0}
+ .panel{max-width:100%}
+ .field input,.field select,.field textarea{max-width:100%;min-width:0}
+ .actions{min-width:0}
+ .actions>.btn,.actions>select,.actions>input:not([type=file]){max-width:100%}
+ .library,.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #designer2d .designer{grid-template-columns:minmax(0,1fr)!important;gap:12px}
+ #designer2d .designer>.panel{min-width:0;width:100%}
+ #designer2d #stitchgrid{max-width:100%;overflow-x:auto}
+ #designer2d .heading .actions{gap:7px}
+ #designer3d .heading .actions{justify-content:flex-start}
+ #designer3d .heading .actions>.btn{flex:1 1 calc(33.333% - 8px)}
+ #projectdetail .detailgrid{grid-template-columns:minmax(0,1fr)!important}
+ .modal{width:min(520px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow-y:auto}
+}
+@media(max-width:480px){
+ .content{padding:20px 12px}
+ .heading h1{font-size:23px}
+ .heading .actions>.btn,.heading .actions>input:not([type=file]),.heading .actions>select{flex:1 1 calc(50% - 8px)}
+ .subhead>.pill{margin-left:0}
+ .library,.cards{grid-template-columns:minmax(0,1fr)}
+ #designer3d .heading .actions>.btn{flex:1 1 calc(50% - 8px)}
+ #designer3d .control-dock{align-items:stretch}
+ #designer3d .dock-btn{flex:1 1 auto;min-height:38px}
+ #designer3d .dock-spacer{display:none}
+ #designer2d .heading .actions>#chartname{flex:1 1 100%}
+ #designer2d .heading .actions>.btn{flex:1 1 calc(50% - 8px)}
+ .detailhead .back{max-width:100%}
+}
+button.btn,.dock-btn,.tool,.back{min-height:36px}
+input,select,textarea{min-width:0}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
 </style></head><body><div class="app"><aside class="side" id="primaryNavigation" aria-label="Primary navigation"><div class="brand"><button class="side-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">‹</button><div class="mark">⌘</div><div class="brandcopy"><strong>crochet studio</strong><small>DESIGN WORKSPACE</small></div></div><div class="group"><div class="label">WORKSPACE</div><button class="nav active" data-page="dashboard"><i>⌂</i><span>Dashboard</span></button><button class="nav" data-page="projects"><i>▤</i><span>Projects</span></button></div><div class="group"><div class="label">DESIGN TOOLS</div><button class="nav" data-page="yarn"><i>◉</i><span>Yarn studio</span></button><button class="nav" data-page="designer3d"><i>◇</i><span>3D designer</span></button><button class="nav" data-page="designer2d"><i>▦</i><span>2D designer</span></button><button class="nav" data-page="stitches"><i>✣</i><span>Stitch library</span></button><button class="nav" data-page="patterns"><i>▧</i><span>Pattern studio</span></button></div><div class="sidebottom"><button class="nav" data-page="settings"><i>⚙</i><span>Settings</span></button><div class="profile"><div class="avatar">CS</div><div><strong>Creative workspace</strong><small>Prototype preview</small></div></div></div></aside><main class="main"><header class="top"><button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="primaryNavigation">☰</button><div class="crumb">Workspace　›　<b id="crumb">Dashboard</b></div><div class="actions"><input class="search" id="search" placeholder="⌕  Search projects..."><button class="btn" id="theme" title="Toggle appearance">☼</button><button class="btn primary" id="new">＋ New project</button></div></header><section class="content">
 <div class="page show" id="dashboard"><div class="heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h1>Good evening.</h1><p>pick up where you left off, or start something new.</p></div><button class="btn" data-go="projects">View all projects　↗</button></div><div class="banner"><div class="eyebrow">✧ YOUR CREATIVE SPACE</div><h2>Make room for<br><em>something wonderful.</em></h2><p>A calm place to plan, shape, and bring your crochet ideas to life.</p><button class="btn" data-new>＋ Start a project</button><div class="orb one"></div><div class="orb two"></div></div><div class="subhead"><div><h2>Recent projects</h2><p>Your latest creative explorations</p></div><button class="btn" data-go="projects">See all →</button></div><div class="cards" id="recent"></div><div class="lower"><div class="panel"><h3>Jump back in</h3><p>Open a design space</p><div class="tools"><button class="tool" data-go="yarn"><strong>◉ Yarn studio</strong><small>Organize colors and materials</small></button><button class="tool" data-go="designer3d"><strong>◇ 3D designer</strong><small>Shape a creature or object</small></button><button class="tool" data-go="designer2d"><strong>▦ 2D designer</strong><small>Explore stitch layouts</small></button><button class="tool" data-go="patterns"><strong>▧ Pattern studio</strong><small>Browse written instructions</small></button></div></div><div class="panel"><h3>Project foundation</h3><p>your work, organized</p><div class="notice">projects now save in this browser. open a project to add its individual crochet pieces, notes, and design details. this is the foundation for the later stitch and 3D tools.</div></div></div></div>
 <div class="page" id="projects"><div class="heading"><div><div class="eyebrow">YOUR LIBRARY</div><h1>Projects</h1><p>all your creatures, characters, and crochet ideas in one place.</p></div><button class="btn primary" data-new>＋ New project</button></div><div class="library" id="library"></div></div>
