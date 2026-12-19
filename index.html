@@ -385,6 +385,7 @@ function loadThreeLibrary(){
  return threeLibraryPromise;
 }
 function go(id,options={}){
+ if(id!=='projectdetail')localStorage.setItem('crochetStudioLastPage',id);
  if(options.history!==false&&workspaceHistory[workspaceHistoryIndex]!==id){workspaceHistory=workspaceHistory.slice(0,workspaceHistoryIndex+1);workspaceHistory.push(id);workspaceHistoryIndex=workspaceHistory.length-1}
  syncWorkspaceHistory();
  pages.forEach(p=>$(p).classList.toggle('show',p===id));
@@ -1788,7 +1789,7 @@ $('importworkspacefile').onchange=async e=>{const file=e.target.files?.[0];if(!f
 function setLibraryView(view,persist=true){const normalized=view==='list'?'list':'grid',library=$('library');library.classList.toggle('list-view',normalized==='list');document.querySelectorAll('[data-library-view]').forEach(item=>{const active=item.dataset.libraryView===normalized;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});if(persist)localStorage.setItem('crochetStudioLibraryView',normalized)}
 const savedLibraryView=localStorage.getItem('crochetStudioLibraryView');setLibraryView(savedLibraryView==='list'?'list':'grid',false);
 document.querySelectorAll('[data-library-view]').forEach(button=>button.addEventListener('click',()=>setLibraryView(button.dataset.libraryView)));
-renderProjects();go('dashboard');renderProjectYarnDemand();
+renderProjects();const savedWorkspacePage=localStorage.getItem('crochetStudioLastPage');go(pages.includes(savedWorkspacePage)&&savedWorkspacePage!=='projectdetail'?savedWorkspacePage:'dashboard');renderProjectYarnDemand();
 
 /* quick navigation and actions from a single keyboard-accessible command palette */
 const commandPaletteMarkup='<div class="command-palette-backdrop" id="commandPaletteBackdrop" aria-hidden="true"><section class="command-palette" role="dialog" aria-modal="true" aria-label="Workspace commands"><div class="command-palette-search"><span aria-hidden="true">⌕</span><input id="commandPaletteSearch" type="search" autocomplete="off" placeholder="Search pages and actions..." aria-label="Search commands"></div><div class="command-palette-list" id="commandPaletteList"></div><div class="command-palette-footer"><span><kbd>↑</kbd><kbd>↓</kbd> to navigate</span><span><kbd>↵</kbd> to select <kbd>esc</kbd> to close</span></div></section></div>';
