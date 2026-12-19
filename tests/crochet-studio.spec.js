@@ -1304,7 +1304,7 @@ test('responsive workspace toolbars remain inside the viewport on phone-sized sc
 
 
 test('dashboard gives first-time users a clear project creation path', async ({ page }) => {
-  await page.evaluate(() => localStorage.removeItem('crochetStudioProjects'));
+  await page.evaluate(() => localStorage.setItem('crochetStudioProjects', JSON.stringify([])));
   await page.reload();
 
   const emptyState = page.locator('#recent .empty-state');
