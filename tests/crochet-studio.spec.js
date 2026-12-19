@@ -21,7 +21,7 @@ test('page metadata and favicon are present and reachable', async ({ page }) => 
 test('3D engine loads only when the 3D workspace opens', async ({ page }) => {
   expect(await page.evaluate(() => typeof window.THREE)).toBe('undefined');
 
-  await navToggle.click();
+  await page.locator('.nav[data-page="designer3d"]').click();
   await page.locator('.nav[data-page="designer3d"]').click();
   await expect.poll(() => page.evaluate(() => typeof window.THREE)).toBe('object');
 });
@@ -1293,6 +1293,7 @@ test('responsive workspace toolbars remain inside the viewport on phone-sized sc
     expect(dimensions.toolbarRight).toBeLessThanOrEqual(dimensions.viewport + 1);
   }
 
+  await navToggle.click();
   await page.locator('.nav[data-page="designer3d"]').click();
   await expect(page.locator('#designer3d')).toBeVisible();
   const threeD = await page.locator('#designer3d .heading .actions').evaluate(element => ({
