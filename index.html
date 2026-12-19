@@ -516,6 +516,28 @@ const stitchTypeHint=document.createElement('div');
 stitchTypeHint.textContent='Changes the stitch type display and surface profile only. Round counts and connections stay the same.';
 stitchTypeHint.style.cssText='grid-column:1/-1;color:#9eac9e;font-size:9px;line-height:1.4';
 stitchTypeEditor.appendChild(stitchTypeHint);
+const stitchColorEditor=document.createElement('div');
+stitchColorEditor.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end;margin-top:9px;padding-top:9px;border-top:1px solid #39483c';
+const stitchColorLabel=document.createElement('label');
+stitchColorLabel.textContent='stitch yarn color';
+stitchColorLabel.style.cssText='display:flex;flex-direction:column;gap:4px;color:#bfcabb;font-size:10px';
+const stitchColorInput=document.createElement('input');
+stitchColorInput.type='color';
+stitchColorInput.id='stitch-color-editor';
+stitchColorInput.setAttribute('aria-label','Change selected stitch yarn color');
+stitchColorInput.style.cssText='width:100%;height:31px;padding:2px 4px;border:1px solid #647b70;border-radius:6px;background:#26372f';
+stitchColorLabel.appendChild(stitchColorInput);
+const stitchColorReset=document.createElement('button');
+stitchColorReset.type='button';
+stitchColorReset.id='reset-stitch-color';
+stitchColorReset.textContent='reset';
+stitchColorReset.setAttribute('aria-label','Reset stitch yarn color to chart default');
+stitchColorReset.style.cssText='padding:7px 9px;border:1px solid #647b70;border-radius:6px;background:#26372f;color:#dce9df;font:10px system-ui,sans-serif';
+stitchColorEditor.append(stitchColorLabel,stitchColorReset);
+const stitchColorHint=document.createElement('div');
+stitchColorHint.textContent='Overrides the yarn color for this stitch only. Reset restores the linked chart or part color.';
+stitchColorHint.style.cssText='grid-column:1/-1;color:#9eac9e;font-size:9px;line-height:1.4';
+stitchColorEditor.appendChild(stitchColorHint);
 const stitchConnectionList=document.createElement('div');
 stitchConnectionList.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:9px';
 const stitchSelectionClose=document.createElement('button');
@@ -524,7 +546,7 @@ stitchSelectionClose.textContent='×';
 stitchSelectionClose.setAttribute('aria-label','Close stitch selection');
 stitchSelectionClose.style.cssText='position:absolute;right:9px;top:7px;border:0;background:transparent;color:#c3cdbf;font-size:19px;cursor:pointer';
 stitchSelectionClose.addEventListener('click',()=>{stitchSelectionCard.style.display='none';stitchSelectionCard.dataset.selected='false';clearStitchHighlight()});
-stitchSelectionCard.append(stitchSelectionTitle,stitchSelectionDetail,stitchTypeEditor,stitchConnectionList,stitchSelectionClose);
+stitchSelectionCard.append(stitchSelectionTitle,stitchSelectionDetail,stitchTypeEditor,stitchColorEditor,stitchConnectionList,stitchSelectionClose);
 el.parentElement.appendChild(stitchSelectionCard);
 let highlightedStitchMesh=null;
 function clearStitchHighlight(){
@@ -560,6 +582,13 @@ function showStitchSelection(stitch,mesh){
  const overrideKey=stitch.round+':'+(stitch.position-1);
  stitchTypeSelect.value=stitch.stitch;
  stitchTypeReset.disabled=!part?.stitchOverrides?.[overrideKey];
+ const linked=savedCharts.find(item=>item.id===part?.chartId);
+ const palette=Array.isArray(linked?.yarns)?linked.yarns:yarns;
+ const defaultColor=palette.find(item=>item.id===stitch.color)?.hex||part?.color||'#879a80';
+ const savedColor=part?.stitchColorOverrides?.[overrideKey];
+ stitchColorInput.value=/^#[0-9a-f]{6}$/i.test(savedColor||'')?savedColor:defaultColor;
+ stitchColorReset.disabled=!savedColor;
+ stitchColorReset.style.opacity=stitchColorReset.disabled?'.45':'1';
  stitchTypeReset.style.opacity=stitchTypeReset.disabled?'.45':'1';
  const name=stitch.customName||({sl:'slip stitch',sc:'single crochet',hdc:'half double crochet',dc:'double crochet',ch:'chain',inc:'increase',dec:'decrease'}[stitch.stitch]||stitch.stitch);
  stitchSelectionTitle.textContent=name+' · round '+stitch.round+', stitch '+stitch.position;
@@ -616,6 +645,29 @@ function applySelectedStitchType(value){
 }
 stitchTypeSelect.addEventListener('change',()=>applySelectedStitchType(stitchTypeSelect.value));
 stitchTypeReset.addEventListener('click',()=>applySelectedStitchType('chart-default'));
+function applySelectedStitchColor(value){
+ const part=activeModel.parts.find(item=>item.id===highlightedStitchMesh?.userData?.partId);
+ const selected=highlightedStitchMesh?.userData?.selectedStitchFaceRange;
+ if(!part||!selected)return;
+ const range=(highlightedStitchMesh.userData.stitchFaceRanges||[]).find(item=>item.faceStart===selected.faceStart&&item.faceEnd===selected.faceEnd);
+ if(!range)return;
+ const key=range.round+':'+(range.position-1);
+ const overrides=part.stitchColorOverrides&&typeof part.stitchColorOverrides==='object'?part.stitchColorOverrides:{};
+ if(value==='chart-default')delete overrides[key];
+ else if(/^#[0-9a-f]{6}$/i.test(value))overrides[key]=value.toLowerCase();
+ else return;
+ part.stitchColorOverrides=overrides;
+ const partId=part.id,round=range.round,position=range.position;
+ persistModels();
+ render3D();
+ const root=findPartGroup(partId);
+ let nextMesh=null;
+ root?.traverse(object=>{if(object.userData.crochetStitchTexture&&object.userData.stitchFaceRanges?.length)nextMesh=object});
+ const nextRange=nextMesh?.userData?.stitchFaceRanges?.find(item=>item.round===round&&item.position===position);
+ if(nextRange&&nextMesh)showStitchSelection(nextRange,nextMesh);
+}
+stitchColorInput.addEventListener('input',()=>applySelectedStitchColor(stitchColorInput.value));
+stitchColorReset.addEventListener('click',()=>applySelectedStitchColor('chart-default'));
 window.__showStitchSelectionForTest=showStitchSelection;
 el.addEventListener('pointermove',e=>{
  if(down)return;
@@ -1040,7 +1092,8 @@ function buildCrochetRows(type,color,group,selected,partId,part){
    const startTheta=firstBase-baseSpan*.16,endTheta=lastBase+baseSpan*.16;
    // Stitch types change the loop profile subtly; exaggerated peaks read as beads.
    const loopHeight={sl:.08,sc:.28,hdc:.38,dc:.5,ch:.42,inc:.3,dec:.2}[stitch.stitch]??.28;
-   const tint=chartPalette.find(y=>y.id===stitch.color)?.hex||color;
+   const colorOverride=part.stitchColorOverrides?.[row.round+':'+stitch.topIndex];
+   const tint=/^#[0-9a-f]{6}$/i.test(colorOverride||'')?colorOverride:(chartPalette.find(y=>y.id===stitch.color)?.hex||color);
    const threadColor=new THREE.Color(tint).lerp(new THREE.Color('#ffffff'),.06);
    // Add a subtle surface-level V for each stitch. These marks sit just above
    // the yarn path and make individual crochet loops readable without adding
@@ -1310,7 +1363,8 @@ $('import3dfile').onchange=e=>{
     const color=/^#[0-9a-f]{6}$/i.test(part.color||'')?part.color:'#879a80';
     const rounds=Array.isArray(part.rounds)?part.rounds.slice(0,80).map((r,j)=>({round:j+1,stitches:Math.max(1,Math.min(240,Math.round(Number(r?.stitches)||6))),operation:['manual','even','increase','decrease'].includes(r?.operation)?r.operation:'manual'})):null;
     const stitchOverrides=Object.fromEntries(Object.entries(part.stitchOverrides&&typeof part.stitchOverrides==='object'?part.stitchOverrides:{}).filter(([key,value])=>/^\d{1,2}:\d{1,3}$/.test(key)&&(typeof value==='string'?['sl','sc','hdc','dc','ch'].includes(value):value&&typeof value==='object'&&!Array.isArray(value)&&(!value.stitch||['sl','sc','hdc','dc','ch'].includes(value.stitch))&&(!value.baseIndices||(Array.isArray(value.baseIndices)&&value.baseIndices.length===1&&Number.isInteger(Number(value.baseIndices[0]))&&Number(value.baseIndices[0])>=0&&Number(value.baseIndices[0])<240)))).slice(0,2000).map(([key,value])=>[key,typeof value==='string'?value:{...(value.stitch?{stitch:value.stitch}:{}),...(value.baseIndices?{baseIndices:[Number(value.baseIndices[0])]}:{})}]));
-    const linkedChartId=importedChartIds.get(part.chartId)||part.chartId;return {id:'import-'+Date.now()+'-'+i,name:String(part.name||'Imported part').slice(0,80),type:part.type,color,scale:num('scale',1,.1,5),x:num('x'),y:num('y'),z:num('z'),rx:num('rx',0,-Math.PI*4,Math.PI*4),ry:num('ry',0,-Math.PI*4,Math.PI*4),rz:num('rz',0,-Math.PI*4,Math.PI*4),componentId:'',chartId:savedCharts.some(c=>c.id===linkedChartId)?linkedChartId:'',visible:part.visible!==false,locked:false,stitchDensity:num('stitchDensity',36,12,60),yarnThickness:num('yarnThickness',18,8,32),yarnDiameterMm:num('yarnDiameterMm',3.6,.5,12),hookSizeMm:num('hookSizeMm',5,1,15),stitchGauge:num('stitchGauge',13,4,60),rowGauge:num('rowGauge',14,4,60),...(Object.keys(stitchOverrides).length?{stitchOverrides}:{}),...(part.stitchBaseSwaps&&typeof part.stitchBaseSwaps==='object'?{stitchBaseSwaps:Object.fromEntries(Object.entries(part.stitchBaseSwaps).filter(([key,value])=>/^\d{1,2}:\d{1,3}$/.test(key)&&Number.isInteger(Number(value))&&Number(value)>=0&&Number(value)<240).slice(0,2000).map(([key,value])=>[key,Number(value)]))}:{}),...(rounds&&rounds.length>=2?{rounds}:{})};
+    const stitchColorOverrides=Object.fromEntries(Object.entries(part.stitchColorOverrides&&typeof part.stitchColorOverrides==='object'?part.stitchColorOverrides:{}).filter(([key,value])=>/^\\d{1,2}:\\d{1,3}$/.test(key)&&typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)).slice(0,2000).map(([key,value])=>[key,value.toLowerCase()]));
+    const linkedChartId=importedChartIds.get(part.chartId)||part.chartId;return {id:'import-'+Date.now()+'-'+i,name:String(part.name||'Imported part').slice(0,80),type:part.type,color,scale:num('scale',1,.1,5),x:num('x'),y:num('y'),z:num('z'),rx:num('rx',0,-Math.PI*4,Math.PI*4),ry:num('ry',0,-Math.PI*4,Math.PI*4),rz:num('rz',0,-Math.PI*4,Math.PI*4),componentId:'',chartId:savedCharts.some(c=>c.id===linkedChartId)?linkedChartId:'',visible:part.visible!==false,locked:false,stitchDensity:num('stitchDensity',36,12,60),yarnThickness:num('yarnThickness',18,8,32),yarnDiameterMm:num('yarnDiameterMm',3.6,.5,12),hookSizeMm:num('hookSizeMm',5,1,15),stitchGauge:num('stitchGauge',13,4,60),rowGauge:num('rowGauge',14,4,60),...(Object.keys(stitchOverrides).length?{stitchOverrides}:{}),...(Object.keys(stitchColorOverrides).length?{stitchColorOverrides}:{}),...(part.stitchBaseSwaps&&typeof part.stitchBaseSwaps==='object'?{stitchBaseSwaps:Object.fromEntries(Object.entries(part.stitchBaseSwaps).filter(([key,value])=>/^\d{1,2}:\d{1,3}$/.test(key)&&Number.isInteger(Number(value))&&Number(value)>=0&&Number(value)<240).slice(0,2000).map(([key,value])=>[key,Number(value)]))}:{}),...(rounds&&rounds.length>=2?{rounds}:{})};
    });
    activeModelId='personal';activeModel={name:String(data.name||file.name.replace(/\\.json$/i,'')||'Imported model').slice(0,100),parts:clean};selectedPart=clean.length?0:-1;modelUndo=[];modelRedo=[];historyCurrent=JSON.stringify(activeModel);persistModels();syncModelProjects();$('modelproject').value='';$('modelname').value=activeModel.name;renderPartList();updatePartControls();render3D();frameModel();syncHistoryButtons();alert('model imported. it is now saved as your personal model in this browser.');
   }catch(err){alert('could not import model: '+err.message)}
