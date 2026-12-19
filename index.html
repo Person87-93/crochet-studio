@@ -509,6 +509,7 @@ function clearStitchHighlight(){
  const original=highlightedStitchMesh.userData.originalStitchColors;
  if(colors&&original&&colors.array.length===original.length){colors.array.set(original);colors.needsUpdate=true}
  delete highlightedStitchMesh.userData.selectedStitchFaceRange;
+ delete highlightedStitchMesh.userData.connectedStitchFaceRanges;
  highlightedStitchMesh=null;
 }
 function showStitchSelection(stitch,mesh){
@@ -519,14 +520,14 @@ function showStitchSelection(stitch,mesh){
   if(index&&colors){
    if(!mesh.userData.originalStitchColors)mesh.userData.originalStitchColors=colors.array.slice();
    const original=mesh.userData.originalStitchColors;
-   for(let face=stitch.faceStart;face<stitch.faceEnd;face++){
-    for(let corner=0;corner<3;corner++){
-     const vertex=index.getX(face*3+corner),offset=vertex*3;
-     colors.setXYZ(vertex,Math.min(1,original[offset]*.55+.45),Math.min(1,original[offset+1]*.55+.35),Math.min(1,original[offset+2]*.55+.12));
-    }
-   }
+   const ranges=mesh.userData.stitchFaceRanges||[];
+   const connected=(stitch.baseIndices||[]).map(baseIndex=>ranges.find(item=>item.round===stitch.round-1&&item.position===baseIndex+1)).filter(Boolean);
+   const applyTint=(range,blend)=>{for(let face=range.faceStart;face<range.faceEnd;face++){for(let corner=0;corner<3;corner++){const vertex=index.getX(face*3+corner),offset=vertex*3;colors.setXYZ(vertex,Math.min(1,original[offset]*(1-blend[0])+blend[1]),Math.min(1,original[offset+1]*(1-blend[0])+blend[2]),Math.min(1,original[offset+2]*(1-blend[0])+blend[3]))}}};
+   connected.forEach(range=>applyTint(range,[.58,.12,.48,.58]));
+   applyTint(stitch,[.55,.45,.35,.12]);
    colors.needsUpdate=true;
    mesh.userData.selectedStitchFaceRange={faceStart:stitch.faceStart,faceEnd:stitch.faceEnd};
+   mesh.userData.connectedStitchFaceRanges=connected.map(range=>({faceStart:range.faceStart,faceEnd:range.faceEnd,round:range.round,position:range.position}));
    highlightedStitchMesh=mesh;
   }
  }
