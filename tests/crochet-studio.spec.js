@@ -1519,3 +1519,25 @@ test('workspace history discards forward pages after choosing a new destination'
   await expect(page.locator('#stitches')).toHaveClass(/show/);
   await expect(page.getByRole('button', { name: 'Go forward' })).toBeDisabled();
 });
+
+
+test('keyboard users can skip repeated navigation and land on workspace content', async ({ page }) => {
+  const skipLink = page.getByRole('link', { name: 'Skip to workspace content' });
+  await expect(skipLink).toBeAttached();
+  await page.keyboard.press('Tab');
+  await expect(skipLink).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#mainContent')).toBeFocused();
+  await expect(page.getByRole('main', { name: 'Crochet Studio workspace' })).toBeVisible();
+});
+
+test('interactive controls expose a clear keyboard focus indicator', async ({ page }) => {
+  await page.keyboard.press('Tab');
+  const focusStyle = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement);
+    return { outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth, outlineColor: style.outlineColor };
+  });
+  expect(focusStyle.outlineStyle).toBe('solid');
+  expect(focusStyle.outlineWidth).toBe('2px');
+  expect(focusStyle.outlineColor).not.toBe('rgba(0, 0, 0, 0)');
+});
