@@ -18,6 +18,18 @@ test('project library layout preference persists after reload', async ({ page })
   await expect(gridView).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('breadcrumb workspace link returns to the dashboard from nested pages', async ({ page }) => {
+  const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await page.locator('.nav[data-page="yarn"]').click();
+  await expect(page.locator('#yarn')).toBeVisible();
+  await expect(breadcrumb.getByRole('button', { name: 'Go to dashboard' })).toBeVisible();
+  await expect(breadcrumb).toContainText('Yarn');
+
+  await breadcrumb.getByRole('button', { name: 'Go to dashboard' }).click();
+  await expect(page.locator('#dashboard')).toBeVisible();
+  await expect(page.locator('#crumb')).toHaveText('Dashboard');
+});
+
 test('workspace navigation announces the newly opened page to assistive technology', async ({ page }) => {
   const announcement = page.getByRole('status');
   await page.locator('.nav[data-page="yarn"]').click();
