@@ -28,10 +28,9 @@ test('last workspace page is restored after reload', async ({ page }) => {
 
 test('project detail does not replace the last restorable workspace page', async ({ page }) => {
   await page.locator('.nav[data-page="projects"]').click();
-  await page.locator('#new').click();
-  await page.locator('#projectname').fill('Navigation restore test');
-  await page.getByRole('button', { name: 'Save project' }).click();
-  await page.locator('#library [data-open]').filter({ hasText: 'Navigation restore test' }).click();
+  const projectCard = page.locator('#library .project-card').first();
+  await expect(projectCard).toBeVisible();
+  await projectCard.click();
   await expect(page.locator('#projectdetail')).toHaveClass(/show/);
   await page.reload();
   await expect(page.locator('#projects')).toHaveClass(/show/);
