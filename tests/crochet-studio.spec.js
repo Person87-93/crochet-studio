@@ -1106,6 +1106,53 @@ test('individual 3D crochet stitches can change yarn color and reset to the char
   await card.getByRole('button', { name: 'Close stitch selection' }).click();
 });
 
+
+test('3D crochet stitch appearance can be copied to another stitch', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Stitch appearance copy test');
+  await page.locator('#addpart').click();
+
+  const pair = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let mesh = null;
+    root.traverse(object => {
+      if (object.userData.crochetStitchTexture && object.userData.stitchFaceRanges?.length) mesh = object;
+    });
+    const ranges = mesh?.userData?.stitchFaceRanges?.filter(item => item.round > 1) || [];
+    if (ranges.length < 2 || !mesh) throw new Error('two generated stitches are required');
+    const source = ranges[0], target = ranges[1];
+    window.__showStitchSelectionForTest(source, mesh);
+    return { source: { round: source.round, position: source.position }, target: { round: target.round, position: target.position } };
+  });
+  const card = page.locator('#stitch-selection-card');
+  await expect(card).toBeVisible();
+  await page.locator('#stitch-type-editor').selectOption('dc');
+  await page.locator('#stitch-color-editor').fill('#e85d3f');
+  await page.locator('#copy-stitch-appearance').click();
+
+  await page.evaluate(({ round, position }) => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let mesh = null;
+    root.traverse(object => { if (object.userData.crochetStitchTexture) mesh = object; });
+    const target = mesh.userData.stitchFaceRanges.find(item => item.round === round && item.position === position);
+    window.__showStitchSelectionForTest(target, mesh);
+  }, pair.target);
+  await expect(page.locator('#paste-stitch-appearance')).toBeEnabled();
+  await page.locator('#paste-stitch-appearance').click();
+
+  const applied = await page.evaluate(({ round, position }) => {
+    const part = activeModel.parts[selectedPart];
+    const key = round + ':' + (position - 1);
+    return { type: part.stitchOverrides?.[key], color: part.stitchColorOverrides?.[key] };
+  }, pair.target);
+  expect(applied).toEqual({ type: 'dc', color: '#e85d3f' });
+  await expect(card).toContainText('double crochet');
+  await card.getByRole('button', { name: 'Close stitch selection' }).click();
+});
+
 test('individual 3D crochet stitches can change type and reset to the chart default', async ({ page }) => {
   await page.locator('.nav[data-page="designer3d"]').click();
   await page.locator('[data-menu-toggle="build"]').click();
