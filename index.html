@@ -559,10 +559,15 @@ pasteStitchAppearance.id='paste-stitch-appearance';
 pasteStitchAppearance.textContent='apply copied appearance';
 pasteStitchAppearance.disabled=true;
 pasteStitchAppearance.style.cssText='flex:1;padding:7px 8px;border:1px solid #647b70;border-radius:6px;background:#26372f;color:#dce9df;font:10px system-ui,sans-serif;opacity:.45';
+const applyRoundAppearance=document.createElement('button');
+applyRoundAppearance.type='button';
+applyRoundAppearance.id='apply-round-stitch-appearance';
+applyRoundAppearance.textContent='apply to whole round';
+applyRoundAppearance.style.cssText='flex:1;padding:7px 8px;border:1px solid #647b70;border-radius:6px;background:#26372f;color:#dce9df;font:10px system-ui,sans-serif';
 const stitchAppearanceStatus=document.createElement('div');
 stitchAppearanceStatus.id='stitch-appearance-status';
 stitchAppearanceStatus.style.cssText='margin-top:4px;color:#9eac9e;font-size:9px';
-stitchAppearanceTools.append(copyStitchAppearance,pasteStitchAppearance);
+stitchAppearanceTools.append(copyStitchAppearance,pasteStitchAppearance,applyRoundAppearance);
 const stitchAppearanceEditor=document.createElement('div');
 stitchAppearanceEditor.append(stitchAppearanceTools,stitchAppearanceStatus);
 stitchSelectionCard.append(stitchSelectionTitle,stitchSelectionDetail,stitchTypeEditor,stitchColorEditor,stitchAppearanceEditor,stitchConnectionList,stitchSelectionClose);
@@ -682,6 +687,31 @@ pasteStitchAppearance.addEventListener('click',()=>{
  const nextRange=nextMesh?.userData?.stitchFaceRanges?.find(item=>item.round===round&&item.position===position);
  if(nextRange&&nextMesh)showStitchSelection(nextRange,nextMesh);
  stitchAppearanceStatus.textContent='copied appearance applied.';
+});
+applyRoundAppearance.addEventListener('click',()=>{
+ const selected=getSelectedStitchContext();
+ if(!selected)return;
+ const ranges=highlightedStitchMesh?.userData?.stitchFaceRanges||[];
+ const roundRanges=ranges.filter(item=>item.round===selected.range.round);
+ if(!roundRanges.length)return;
+ const typeOverrides=selected.part.stitchOverrides&&typeof selected.part.stitchOverrides==='object'?selected.part.stitchOverrides:{};
+ const colorOverrides=selected.part.stitchColorOverrides&&typeof selected.part.stitchColorOverrides==='object'?selected.part.stitchColorOverrides:{};
+ roundRanges.forEach(range=>{
+  const key=range.round+':'+(range.position-1);
+  typeOverrides[key]=selected.range.stitch;
+  colorOverrides[key]=selected.color;
+ });
+ selected.part.stitchOverrides=typeOverrides;
+ selected.part.stitchColorOverrides=colorOverrides;
+ const partId=selected.part.id,round=selected.range.round,position=selected.range.position,count=roundRanges.length;
+ persistModels();
+ render3D();
+ const root=findPartGroup(partId);
+ let nextMesh=null;
+ root?.traverse(object=>{if(object.userData.crochetStitchTexture&&object.userData.stitchFaceRanges?.length)nextMesh=object});
+ const nextRange=nextMesh?.userData?.stitchFaceRanges?.find(item=>item.round===round&&item.position===position);
+ if(nextRange&&nextMesh)showStitchSelection(nextRange,nextMesh);
+ stitchAppearanceStatus.textContent='appearance applied to '+count+' stitches in round '+round+'.';
 });
 function applySelectedStitchType(value){
  const part=activeModel.parts.find(item=>item.id===highlightedStitchMesh?.userData?.partId);

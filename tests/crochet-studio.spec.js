@@ -1107,6 +1107,51 @@ test('individual 3D crochet stitches can change yarn color and reset to the char
 });
 
 
+test('3D crochet stitch appearance can be applied to every stitch in its round', async ({ page }) => {
+  await page.locator('.nav[data-page="designer3d"]').click();
+  await page.locator('[data-menu-toggle="build"]').click();
+  await page.locator('#partname').fill('Whole round appearance test');
+  await page.locator('#addpart').click();
+
+  const selected = await page.evaluate(() => {
+    const part = activeModel.parts[selectedPart];
+    const root = findPartGroup(part.id);
+    let mesh = null;
+    root.traverse(object => {
+      if (object.userData.crochetStitchTexture && object.userData.stitchFaceRanges?.length) mesh = object;
+    });
+    const stitch = mesh?.userData?.stitchFaceRanges?.find(item => item.round > 1);
+    if (!stitch || !mesh) throw new Error('generated stitch for whole-round editing is missing');
+    const count = mesh.userData.stitchFaceRanges.filter(item => item.round === stitch.round).length;
+    window.__showStitchSelectionForTest(stitch, mesh);
+    return { round: stitch.round, position: stitch.position, count };
+  });
+
+  const card = page.locator('#stitch-selection-card');
+  await expect(card).toBeVisible();
+  await page.locator('#stitch-type-editor').selectOption('dc');
+  await page.locator('#stitch-color-editor').fill('#e85d3f');
+  await page.locator('#apply-round-stitch-appearance').click();
+
+  const applied = await page.evaluate(({ round, count }) => {
+    const part = activeModel.parts[selectedPart];
+    const typeKeys = Object.keys(part.stitchOverrides || {}).filter(key => key.startsWith(round + ':'));
+    const colorKeys = Object.keys(part.stitchColorOverrides || {}).filter(key => key.startsWith(round + ':'));
+    return {
+      typeCount: typeKeys.length,
+      colorCount: colorKeys.length,
+      types: typeKeys.map(key => part.stitchOverrides[key]),
+      colors: colorKeys.map(key => part.stitchColorOverrides[key])
+    };
+  }, selected);
+  expect(applied.typeCount).toBe(selected.count);
+  expect(applied.colorCount).toBe(selected.count);
+  expect(applied.types.every(type => type === 'dc')).toBe(true);
+  expect(applied.colors.every(color => color === '#e85d3f')).toBe(true);
+  await expect(page.locator('#stitch-appearance-status')).toContainText('appearance applied to');
+  await card.getByRole('button', { name: 'Close stitch selection' }).click();
+});
+
 test('3D crochet stitch appearance can be copied to another stitch', async ({ page }) => {
   await page.locator('.nav[data-page="designer3d"]').click();
   await page.locator('[data-menu-toggle="build"]').click();
