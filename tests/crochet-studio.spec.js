@@ -1486,3 +1486,36 @@ test('reduced motion preference updates the interface and persists after reload'
   await expect(page.getByRole('checkbox', { name: 'Reduce motion' })).toBeChecked();
   await expect(page.locator('html')).toHaveClass(/reduce-motion/);
 });
+
+
+test('workspace back and forward controls follow page navigation', async ({ page }) => {
+  const back = page.getByRole('button', { name: 'Go back' });
+  const forward = page.getByRole('button', { name: 'Go forward' });
+  await expect(back).toBeDisabled();
+  await expect(forward).toBeDisabled();
+
+  await page.locator('.nav[data-page="projects"]').click();
+  await expect(page.locator('#projects')).toHaveClass(/show/);
+  await page.locator('.nav[data-page="yarn"]').click();
+  await expect(page.locator('#yarn')).toHaveClass(/show/);
+  await expect(back).toBeEnabled();
+
+  await back.click();
+  await expect(page.locator('#projects')).toHaveClass(/show/);
+  await expect(forward).toBeEnabled();
+
+  await forward.click();
+  await expect(page.locator('#yarn')).toHaveClass(/show/);
+  await expect(forward).toBeDisabled();
+});
+
+test('workspace history discards forward pages after choosing a new destination', async ({ page }) => {
+  await page.locator('.nav[data-page="projects"]').click();
+  await page.locator('.nav[data-page="yarn"]').click();
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.locator('#projects')).toHaveClass(/show/);
+
+  await page.locator('.nav[data-page="stitches"]').click();
+  await expect(page.locator('#stitches')).toHaveClass(/show/);
+  await expect(page.getByRole('button', { name: 'Go forward' })).toBeDisabled();
+});
