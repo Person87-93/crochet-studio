@@ -1877,5 +1877,5 @@ test('project overview aggregates stitch plans and yarn estimates across compone
   await expect(page.locator('#projectPlannedStitches')).toHaveText('6');
   await expect(page.locator('#projectPlanRows')).toHaveText('1');
   await expect(page.locator('#projectEstimatedYards')).toHaveText('105 yd');
-  await expect(page.locator('#projectWorkloadNote')).toContainText('1 stitch-plan rows across 2 components');
+  await expect(page.locator('#projectWorkloadNote')).toContainText('1 stitch-plan row across 2 components');
 });
