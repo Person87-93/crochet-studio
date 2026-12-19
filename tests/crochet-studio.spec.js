@@ -1879,3 +1879,20 @@ test('project overview aggregates stitch plans and yarn estimates across compone
   await expect(page.locator('#projectEstimatedYards')).toHaveText('105 yd');
   await expect(page.locator('#projectWorkloadNote')).toContainText('1 stitch-plan row across 2 components');
 });
+
+
+test('dashboard workspace summary reflects project and component progress', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Dashboard summary test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+
+  await expect(page.locator('#dashboardProjectCount')).toHaveText(/\\d+/);
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Finished test piece');
+  await page.locator('#componentstatus').selectOption('completed');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  await expect(page.locator('#dashboardComponentCount')).toHaveText('1');
+  await expect(page.locator('#dashboardCompletedCount')).toHaveText('1');
+  await expect(page.locator('#dashboardActiveCount')).toHaveText('0');
+});
