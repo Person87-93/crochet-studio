@@ -66,6 +66,9 @@
  #designer3d #modelproject{width:100%;max-width:100%;min-width:0}
 }
 
+/* Prevent the page behind the mobile navigation drawer from scrolling. */
+body.navigation-scroll-locked{overflow:hidden}
+
 /* Navigation completion: responsive drawer, clear focus states, and consistent page state */
 :focus-visible{outline:2px solid var(--accent)!important;outline-offset:3px}
 .nav[aria-current="page"]{background:#303a32;color:#f0eee5;box-shadow:inset 3px 0 var(--accent)}
@@ -323,6 +326,7 @@ if(localStorage.getItem('crochetStudioSidebarCompact')==='true')sidebarApp.class
 function syncSidebarToggle(){const compact=sidebarApp.classList.contains('sidebar-compact');sidebarToggle.textContent=compact?'›':'‹';sidebarToggle.title=compact?'Expand sidebar':'Collapse sidebar';sidebarToggle.setAttribute('aria-label',sidebarToggle.title)}
 function closeMobileNavigation(restoreFocus=false){
  sidebarApp.classList.remove('mobile-nav-open');
+ document.body.classList.remove('navigation-scroll-locked');
  document.querySelector('.main').inert=false;
  sidebarApp.querySelector('.side').removeAttribute('role');
  sidebarApp.querySelector('.side').removeAttribute('aria-modal');
@@ -335,6 +339,7 @@ function closeMobileNavigation(restoreFocus=false){
 function toggleMobileNavigation(open){
  const shouldOpen=typeof open==='boolean'?open:!sidebarApp.classList.contains('mobile-nav-open');
  sidebarApp.classList.toggle('mobile-nav-open',shouldOpen);
+ document.body.classList.toggle('navigation-scroll-locked',shouldOpen);
  document.querySelector('.main').inert=shouldOpen;
  if(shouldOpen){
   sidebarApp.querySelector('.side').setAttribute('role','dialog');
