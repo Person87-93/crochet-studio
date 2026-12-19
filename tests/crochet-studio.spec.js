@@ -1790,3 +1790,29 @@ test('project components can be searched, filtered by status, and sorted without
   await page.locator('[data-editcomponent]').click();
   await expect(page.locator('#componentname')).toHaveValue('Body');
 });
+
+test('component cards show clear status, stitch-plan details, and direct workspace tools', async ({ page }) => {
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Component card workspace test');
+  await page.getByRole('button', { name: 'Save project' }).click();
+
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Dragon wing');
+  await page.locator('#componenttype').fill('Wing');
+  await page.locator('#componentnotes').fill('two matching pieces');
+  await page.locator('#componentstatus').selectOption('in-progress');
+  await page.getByRole('button', { name: 'Save component' }).click();
+
+  const card = page.locator('#components .component-card');
+  await expect(card).toHaveCount(1);
+  await expect(card.getByLabel('Status: in progress')).toBeVisible();
+  await expect(card).toContainText('0 stitch plan rows');
+  await expect(card).toContainText('two matching pieces');
+  await expect(card.getByRole('button', { name: 'Stitch plan' })).toBeVisible();
+  await expect(card.getByRole('button', { name: '2D chart' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Edit' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Delete Dragon wing' })).toBeVisible();
+
+  await card.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.locator('#componentname')).toHaveValue('Dragon wing');
+});
