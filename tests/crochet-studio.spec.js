@@ -2108,3 +2108,48 @@ test('design-tool headings and action controls fit compact phone screens', async
     }
   }
 });
+
+
+test('crochet pattern engine calculates common stitch notation and flags base-count mismatches', async ({ page }) => {
+  await page.goto('/');
+  const results = await page.evaluate(() => {
+    const engine = window.CrochetPatternEngine;
+    return {
+      plain: engine.analyzeRow('6 sc', 6),
+      repeat: engine.analyzeRow('(sc, inc) x 3', 6),
+      decreases: engine.analyzeRow('2 sc, dec, 2 sc', 6),
+      mismatch: engine.analyzeRow('4 sc', 6),
+      unsupported: engine.analyzeRow('make it look nice', 6)
+    };
+  });
+  expect(results.plain).toMatchObject({ supported: true, complete: true, consumed: 6, output: 6 });
+  expect(results.repeat).toMatchObject({ supported: true, complete: true, consumed: 6, output: 9 });
+  expect(results.decreases).toMatchObject({ supported: true, complete: true, consumed: 6, output: 5 });
+  expect(results.mismatch).toMatchObject({ supported: true, complete: false, consumed: 4, output: 4 });
+  expect(results.unsupported.supported).toBe(false);
+});
+
+test('component stitch plan previews row counts and persists its starting count', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Pattern engine test');
+  await page.locator('#projectform button[type="submit"]').click();
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Test body');
+  await page.locator('#componentform button[type="submit"]').click();
+  await page.locator('[data-plancomponent]').first().click();
+  await page.locator('#planstartcount').fill('6');
+  await page.locator('#addplanrow').click();
+  await page.locator('[data-plan-text="0"]').fill('(sc, inc) x 3');
+  await page.locator('[data-plan-count="0"]').fill('9');
+  await expect(page.locator('#plananalysis')).toContainText('9 stitches out');
+  await expect(page.locator('#plananalysis')).toContainText('target matches');
+  await page.locator('#saveplan').click();
+  await page.reload();
+  await page.locator('#primaryNavigation [data-page="projects"]').click();
+  await page.locator('[data-open]').filter({ hasText: 'Pattern engine test' }).first().click();
+  await page.locator('[data-plancomponent]').first().click();
+  await expect(page.locator('#planstartcount')).toHaveValue('6');
+  await expect(page.locator('[data-plan-text="0"]')).toHaveValue('(sc, inc) x 3');
+  await expect(page.locator('[data-plan-count="0"]')).toHaveValue('9');
+});
