@@ -520,7 +520,7 @@ function refreshPlanAnalysis(){
  host.innerHTML=messages.length?messages.join(''):'add a row and enter instructions to see the stitch-count preview.';
 }
 function showComponentModal(id=null){editingComponent=id;const c=id?currentProject.components.find(x=>x.id===id):null;$('componenttitle').textContent=c?'Edit component':'Add a component';$('componentname').value=c?.name||'';$('componenttype').value=c?.type||'Body part';$('componentnotes').value=c?.notes||'';$('componentstatus').value=c?.status||'planned';$('componentyarn').innerHTML='<option value="">Not assigned</option>'+yarns.map(y=>'<option value="'+esc(y.id)+'">'+esc(y.name)+'</option>').join('');$('componentyarn').value=c?.yarnId||'';$('componentyardage').value=Number(c?.estimatedYards)||0;openWorkspaceDialog('componentmodal','#componentname')}
-$('workspaceBack').addEventListener('click',()=>moveWorkspaceHistory(-1));$('workspaceForward').addEventListener('click',()=>moveWorkspaceHistory(1));document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('new').onclick=()=>showProjectModal();$('cancel').onclick=()=>closeWorkspaceDialog('modal');$('cancelcomponent').onclick=()=>closeWorkspaceDialog('componentmodal');$('addplanrow').onclick=()=>{capturePlanRows();workingPlan.push({label:'Round '+(workingPlan.length+1),text:'',count:''});renderPlanRows()};$('planstartcount').addEventListener('input',refreshPlanAnalysis);$('saveplan').onclick=()=>{capturePlanRows();planningComponent.planStartCount=Math.max(1,Math.min(240,Math.round(Number($('planstartcount').value)||6)));planningComponent.plan=workingPlan.filter(r=>r.label.trim()||r.text.trim());currentProject.updatedAt=Date.now();save();closeWorkspaceDialog('planmodal');renderDetail();renderProjects();showWorkspaceToast('Stitch plan saved',planningComponent.name+' has been updated.')};$('componentSearch').addEventListener('input',()=>renderDetail());$('componentStatusFilter').addEventListener('change',()=>renderDetail());$('componentSort').addEventListener('change',()=>renderDetail());$('backprojects').onclick=()=>go('projects');$('editproject').onclick=()=>showProjectModal(currentProject?.id);$('addcomponent').onclick=()=>showComponentModal();
+$('workspaceBack').addEventListener('click',()=>moveWorkspaceHistory(-1));$('workspaceForward').addEventListener('click',()=>moveWorkspaceHistory(1));document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('new').onclick=()=>showProjectModal();$('cancel').onclick=()=>closeWorkspaceDialog('modal');$('cancelcomponent').onclick=()=>closeWorkspaceDialog('componentmodal');$('addplanrow').onclick=()=>{capturePlanRows();workingPlan.push({label:'Round '+(workingPlan.length+1),text:'',count:''});renderPlanRows()};$('planstartcount').addEventListener('input',refreshPlanAnalysis);$('saveplan').onclick=()=>{capturePlanRows();planningComponent.planStartCount=Math.max(1,Math.min(240,Math.round(Number($('planstartcount').value)||6)));planningComponent.plan=workingPlan.filter(r=>r.label.trim()||r.text.trim());if(activeModelId===currentProject.id&&Array.isArray(activeModel?.parts)){activeModel.parts.filter(part=>part.componentId===planningComponent.id).forEach(part=>{crochetRoundCache.delete(part.id);crochetTopologyCache.delete(part.id)})}currentProject.updatedAt=Date.now();save();closeWorkspaceDialog('planmodal');renderDetail();renderProjects();showWorkspaceToast('Stitch plan saved',planningComponent.name+' has been updated.')};$('componentSearch').addEventListener('input',()=>renderDetail());$('componentStatusFilter').addEventListener('change',()=>renderDetail());$('componentSort').addEventListener('change',()=>renderDetail());$('backprojects').onclick=()=>go('projects');$('editproject').onclick=()=>showProjectModal(currentProject?.id);$('addcomponent').onclick=()=>showComponentModal();
 $('projectform').onsubmit=e=>{e.preventDefault();const now=Date.now(),data={name:$('projectname').value.trim(),type:$('projecttype').value,level:$('level').value,description:$('projectdescription').value.trim()};if(!data.name)return;if(editingProject){const p=projects.find(x=>x.id===editingProject);Object.assign(p,data,{updatedAt:now});currentProject=p}else{const p={id:crypto.randomUUID?crypto.randomUUID():'p-'+now+'-'+Math.random().toString(36).slice(2),...data,emoji:({Creature:'🐉',Animal:'🧸',Accessory:'🧶',Other:'✿'})[data.type],components:[],createdAt:now,updatedAt:now};projects.unshift(p);currentProject=p}save();closeWorkspaceDialog('modal',false);$('search').value='';renderProjects();if(currentProject)openProject(currentProject.id);showWorkspaceToast(editingProject?'Project updated':'Project created',data.name+' is saved in your project library.');editingProject=null};
 $('componentform').onsubmit=e=>{e.preventDefault();const data={name:$('componentname').value.trim(),type:$('componenttype').value,notes:$('componentnotes').value.trim(),status:$('componentstatus').value,yarnId:$('componentyarn').value,estimatedYards:Math.max(0,Math.min(50000,Number($('componentyardage').value)||0))};if(!data.name||!currentProject)return;if(editingComponent){Object.assign(currentProject.components.find(c=>c.id===editingComponent),data)}else{currentProject.components.push({id:crypto.randomUUID?crypto.randomUUID():'c-'+Date.now(),...data})}currentProject.updatedAt=Date.now();save();closeWorkspaceDialog('componentmodal');renderDetail();renderProjects();renderProjectYarnDemand();renderYarns();showWorkspaceToast(editingComponent?'Component updated':'Component added',data.name+' is saved to this project.');editingComponent=null};
 function deleteComponent(id){if(!confirm('delete this component?'))return;currentProject.components=currentProject.components.filter(c=>c.id!==id);currentProject.updatedAt=Date.now();save();renderDetail();renderProjects();renderProjectYarnDemand();renderYarns()}
@@ -1227,15 +1227,28 @@ function crochetRoundLayout(previousCount,targetCount,chartRow,roundIndex=0){
 }
 function crochetRoundTopology(part){
  if(crochetTopologyCache.has(part.id))return crochetTopologyCache.get(part.id);
- const rounds=ensureCrochetRounds(part),chart=savedCharts.find(c=>c.id===part.chartId);
- const chartRows=Array.isArray(chart?.cells)?chart.cells:[];
- const count=Math.max(1,Math.min(80,Math.max(rounds.length,chartRows.length)));
- const result=[];let previousCount=rounds[0]?.stitches||6;
+ const rounds=ensureCrochetRounds(part),chart=savedCharts.find(c=>c.id===part.chartId),chartRows=Array.isArray(chart?.cells)?chart.cells:[];
+ const linkedProject=projects.find(project=>project.id===activeModelId),linkedComponent=linkedProject?.components?.find(component=>component.id===part.componentId);
+ const planRows=Array.isArray(linkedComponent?.plan)?linkedComponent.plan.filter(row=>String(row.text||'').trim()):[];
+ const planDriven=!chartRows.length&&planRows.length>0;
+ const count=planDriven?Math.min(80,planRows.length):Math.max(1,Math.min(80,Math.max(rounds.length,chartRows.length)));
+ const result=[];let previousCount=planDriven?Math.max(1,Math.min(240,Number(linkedComponent.planStartCount)||rounds[0]?.stitches||6)):(rounds[0]?.stitches||6);
  for(let i=0;i<count;i++){
   const source=chartRows[i],row=Array.isArray(source)?source:[];
-  const hasShape=row.some(cell=>cell?.stitch==='inc'||cell?.stitch==='dec');
-  const target=rounds[i]?.stitches??previousCount;
-  const layout=crochetRoundLayout(previousCount,hasShape?previousCount:target,row,i);
+  let layout;
+  if(planDriven){
+   const analysis=window.CrochetPatternEngine?.analyzeRow(planRows[i]?.text,previousCount);
+   if(analysis?.supported&&analysis.complete){
+    layout={baseCount:analysis.consumed,stitches:analysis.stitches.map(stitch=>({...stitch,color:yarns[0]?.id||null,customName:null,customAbbr:null})),stitchCount:analysis.output,increases:analysis.stitches.filter(stitch=>stitch.stitch==='inc').length/2,decreases:analysis.stitches.filter(stitch=>stitch.stitch==='dec').length,ignoredOperations:0,planDriven:true};
+   }else{
+    const target=rounds[i]?.stitches??previousCount;
+    layout=crochetRoundLayout(previousCount,target,[],i);
+    layout.planDriven=true;layout.planWarning=analysis?.issues||['The linked component plan could not be interpreted for 3D construction.'];
+   }
+  }else{
+   const hasShape=row.some(cell=>cell?.stitch==='inc'||cell?.stitch==='dec'),target=rounds[i]?.stitches??previousCount;
+   layout=crochetRoundLayout(previousCount,hasShape?previousCount:target,row,i);
+  }
   layout.round=i+1;
   const stitchOverrides=part.stitchOverrides&&typeof part.stitchOverrides==='object'?part.stitchOverrides:{};
   layout.stitches.forEach(stitch=>{
