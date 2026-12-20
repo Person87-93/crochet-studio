@@ -823,6 +823,15 @@ test('project component stitch plans can drive a linked 3D part', async ({ page 
 
   const rounds = await page.evaluate(() => activeModel.parts[selectedPart].rounds.map(r => r.stitches));
   expect(rounds).toEqual([6, 12]);
+  const topology = await page.evaluate(() => crochetRoundTopology(activeModel.parts[selectedPart]).map(row => ({
+    count: row.stitchCount,
+    types: [...new Set(row.stitches.map(stitch => stitch.stitch))],
+    planDriven: row.planDriven
+  })));
+  expect(topology).toEqual([
+    { count: 6, types: ['sc'], planDriven: true },
+    { count: 12, types: ['inc'], planDriven: true }
+  ]);
   await expect(page.locator('#roundeditor [data-roundcount]')).toHaveCount(2);
   await expect(page.locator('#linkedcomponentinfo')).toContainText('applied 2 stitch-plan rows');
   await page.reload();
@@ -2127,6 +2136,8 @@ test('crochet pattern engine calculates common stitch notation and flags base-co
   expect(results.decreases).toMatchObject({ supported: true, complete: true, consumed: 6, output: 5 });
   expect(results.mismatch).toMatchObject({ supported: true, complete: false, consumed: 4, output: 4 });
   expect(results.unsupported.supported).toBe(false);
+  expect(window.CrochetPatternEngine.analyzeRow('increase around', 6)).toMatchObject({ supported: true, complete: true, consumed: 6, output: 12 });
+  expect(window.CrochetPatternEngine.analyzeRow('6 sc in magic ring', 6)).toMatchObject({ supported: true, complete: true, consumed: 6, output: 6 });
 });
 
 test('component stitch plan previews row counts and persists its starting count', async ({ page }) => {
