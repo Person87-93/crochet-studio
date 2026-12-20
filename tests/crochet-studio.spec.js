@@ -823,6 +823,15 @@ test('project component stitch plans can drive a linked 3D part', async ({ page 
 
   const rounds = await page.evaluate(() => activeModel.parts[selectedPart].rounds.map(r => r.stitches));
   expect(rounds).toEqual([6, 12]);
+  const topology = await page.evaluate(() => crochetRoundTopology(activeModel.parts[selectedPart]).map(row => ({
+    count: row.stitchCount,
+    types: [...new Set(row.stitches.map(stitch => stitch.stitch))],
+    planDriven: row.planDriven
+  })));
+  expect(topology).toEqual([
+    { count: 6, types: ['sc'], planDriven: true },
+    { count: 12, types: ['inc'], planDriven: true }
+  ]);
   await expect(page.locator('#roundeditor [data-roundcount]')).toHaveCount(2);
   await expect(page.locator('#linkedcomponentinfo')).toContainText('applied 2 stitch-plan rows');
   await page.reload();
@@ -2107,4 +2116,55 @@ test('design-tool headings and action controls fit compact phone screens', async
       expect(measurements.actionsRight).toBeLessThanOrEqual(width + 1);
     }
   }
+});
+
+
+test('crochet pattern engine calculates common stitch notation and flags base-count mismatches', async ({ page }) => {
+  await page.goto('/');
+  const results = await page.evaluate(() => {
+    const engine = window.CrochetPatternEngine;
+    return {
+      plain: engine.analyzeRow('6 sc', 6),
+      repeat: engine.analyzeRow('(sc, inc) x 3', 6),
+      decreases: engine.analyzeRow('2 sc, dec, 2 sc', 6),
+      mismatch: engine.analyzeRow('4 sc', 6),
+      unsupported: engine.analyzeRow('make it look nice', 6),
+      increase: engine.analyzeRow('increase around', 6),
+      magicRing: engine.analyzeRow('6 sc in magic ring', 6)
+    };
+  });
+  expect(results.plain).toMatchObject({ supported: true, complete: true, consumed: 6, output: 6 });
+  expect(results.repeat).toMatchObject({ supported: true, complete: true, consumed: 6, output: 9 });
+  expect(results.decreases).toMatchObject({ supported: true, complete: true, consumed: 6, output: 5 });
+  expect(results.mismatch).toMatchObject({ supported: true, complete: false, consumed: 4, output: 4 });
+  expect(results.unsupported.supported).toBe(false);
+  expect(results.increase).toMatchObject({ supported: true, complete: true, consumed: 6, output: 12 });
+  expect(results.magicRing).toMatchObject({ supported: true, complete: true, consumed: 6, output: 6 });
+});
+
+test('component stitch plan previews row counts and persists its starting count', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#new').click();
+  await page.locator('#projectname').fill('Pattern engine test');
+  await page.locator('#projectform button.primary').click();
+  await page.locator('#addcomponent').click();
+  await page.locator('#componentname').fill('Test body');
+  await page.locator('#componentform button.primary').click();
+  await page.locator('[data-plancomponent]').first().click();
+  await page.locator('#planstartcount').fill('6');
+  await page.locator('#addplanrow').click();
+  await page.locator('[data-plan-text="0"]').fill('(sc, inc) x 3');
+  await page.locator('[data-plan-count="0"]').fill('9');
+  await expect(page.locator('#plananalysis')).toContainText('9 stitches out');
+  await expect(page.locator('#plananalysis')).toContainText('target matches');
+  await page.locator('#saveplan').click();
+  await page.reload();
+  await page.locator('.nav[data-page="projects"]').click();
+  const savedProject = page.locator('#library [data-open]').filter({ hasText: 'Pattern engine test' }).first();
+  await expect(savedProject).toBeVisible();
+  await savedProject.click();
+  await page.locator('[data-plancomponent]').first().click();
+  await expect(page.locator('#planstartcount')).toHaveValue('6');
+  await expect(page.locator('[data-plan-text="0"]')).toHaveValue('(sc, inc) x 3');
+  await expect(page.locator('[data-plan-count="0"]')).toHaveValue('9');
 });
