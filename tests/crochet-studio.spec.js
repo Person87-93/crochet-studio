@@ -86,6 +86,48 @@ test('command palette traps focus and restores its opener when dismissed', async
   await expect(opener).toBeFocused();
 });
 
+test('related design tools share a current-page workspace switcher', async ({ page }) => {
+  const destinations = ['yarn', 'designer2d', 'designer3d', 'stitches', 'patterns'];
+
+  for (const destination of destinations) {
+    await page.locator(`.nav[data-page="${destination}"]`).click();
+    const switcher = page.locator(`#${destination} .tool-workspace-nav`);
+    await expect(switcher).toBeVisible();
+    await expect(switcher).toHaveAttribute('aria-label', 'Related design tools');
+    await expect(switcher.locator('[aria-current="page"]')).toHaveAttribute('data-go', destination);
+    await expect(switcher.locator('.tool-workspace-link')).toHaveCount(5);
+  }
+
+  await page.locator('#yarn .tool-workspace-link[data-go="patterns"]').click();
+  await expect(page.locator('#patterns')).toHaveClass(/show/);
+  await expect(page.locator('#patterns .tool-workspace-link[aria-current="page"]')).toHaveAttribute('data-go', 'patterns');
+});
+
+test('design tool switcher stays usable without mobile page overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.locator('#mobileNavToggle').click();
+  await page.locator('.nav[data-page="designer2d"]').click();
+
+  const switcher = page.locator('#designer2d .tool-workspace-nav');
+  const links = switcher.locator('.tool-workspace-links');
+  await expect(switcher).toBeVisible();
+  const dimensions = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: document.documentElement.clientWidth
+  }));
+  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+
+  const scroll = await links.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+    overflowX: getComputedStyle(element).overflowX
+  }));
+  expect(scroll.overflowX).toBe('auto');
+  expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+  await links.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+  await expect.poll(() => links.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+});
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('Dashboard | Crochet Studio');
