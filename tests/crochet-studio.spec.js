@@ -2078,3 +2078,33 @@ test('3D control dock stays usable and its menus fit on narrow phones', async ({
   expect(menuBounds.right).toBeLessThanOrEqual(menuBounds.viewport + 1);
   expect(menuBounds.width).toBeLessThanOrEqual(menuBounds.viewport);
 });
+
+
+test('design-tool headings and action controls fit compact phone screens', async ({ page }) => {
+  const destinations = ['yarn', 'designer2d', 'designer3d', 'stitches', 'patterns'];
+  for (const width of [320, 390, 760]) {
+    await page.setViewportSize({ width, height: 820 });
+    for (const destination of destinations) {
+      await page.locator('#mobileNavToggle').click();
+      await page.locator('#primaryNavigation [data-page="' + destination + '"]').click();
+      const measurements = await page.locator('#' + destination + ' > .heading').evaluate(heading => {
+        const rect = heading.getBoundingClientRect();
+        const actions = heading.querySelector('.actions');
+        const actionRect = actions?.getBoundingClientRect();
+        return {
+          viewport: window.innerWidth,
+          pageWidth: document.documentElement.scrollWidth,
+          headingLeft: rect.left,
+          headingRight: rect.right,
+          actionsRight: actionRect?.right ?? rect.right,
+          actionsLeft: actionRect?.left ?? rect.left
+        };
+      });
+      expect(measurements.pageWidth).toBeLessThanOrEqual(width + 1);
+      expect(measurements.headingLeft).toBeGreaterThanOrEqual(0);
+      expect(measurements.headingRight).toBeLessThanOrEqual(width + 1);
+      expect(measurements.actionsLeft).toBeGreaterThanOrEqual(0);
+      expect(measurements.actionsRight).toBeLessThanOrEqual(width + 1);
+    }
+  }
+});
