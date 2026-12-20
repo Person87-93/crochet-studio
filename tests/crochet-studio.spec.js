@@ -2133,10 +2133,10 @@ test('component stitch plan previews row counts and persists its starting count'
   await page.goto('/');
   await page.locator('#new').click();
   await page.locator('#projectname').fill('Pattern engine test');
-  await page.locator('#projectform button[type="submit"]').click();
+  await page.locator('#projectform button.primary').click();
   await page.locator('#addcomponent').click();
   await page.locator('#componentname').fill('Test body');
-  await page.locator('#componentform button[type="submit"]').click();
+  await page.locator('#componentform button.primary').click();
   await page.locator('[data-plancomponent]').first().click();
   await page.locator('#planstartcount').fill('6');
   await page.locator('#addplanrow').click();
