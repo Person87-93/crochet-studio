@@ -18,7 +18,7 @@ function expandGroups(source){
 function analyzeRow(instructions,baseCount){
  const base=Math.max(0,Math.min(240,Math.round(Number(baseCount)||0))),original=canonical(instructions);
  if(!original)return {supported:false,complete:false,baseCount:base,consumed:0,output:0,stitches:[],issues:['Add crochet instructions to analyze this row.']};
- let text=expandGroups(original).replace(/\\s+in\\s+(?:a\\s+)?magic\\s+ring\\b/gi,'');
+ let text=expandGroups(original).replace(/\s+in\s+(?:a\s+)?magic\s+ring\b/gi,'');
  text=text.replace(/\b(?:repeat|rep)\s+(?:from\s+)?(?:\*|the\s+beginning\s+of\s+the\s+round).*$/i,'').replace(/\b(?:join|fasten off|finish|turn)\b.*$/i,'');
  text=text.replace(/\b(?:ch|chain)\s*\d+\b/gi,' ').replace(/\b(?:ch|chain)\b/gi,' ');
  text=text.replace(/\b(?:in each|around|all the way around)\b/gi,' around ');
