@@ -2,7 +2,7 @@
 'use strict';
 function canonical(value){
  let text=String(value||'').toLowerCase().replace(/[’']/g,"'").replace(/\s+/g,' ').trim();
- const aliases=[[/single\s+crochet/gi,'sc'],[/half\s+double\s+crochet/gi,'hdc'],[/double\s+crochet/gi,'dc'],[/treble\s+crochet/gi,'tr'],[/slip\s+stitch/gi,'sl st'],[/stitches?/gi,'sts'],[/stitch/gi,'st']];
+ const aliases=[[/\bincreases?\b/gi,'inc'],[/\bdecreases?\b/gi,'dec'],[/single\s+crochet/gi,'sc'],[/half\s+double\s+crochet/gi,'hdc'],[/double\s+crochet/gi,'dc'],[/treble\s+crochet/gi,'tr'],[/slip\s+stitch/gi,'sl st'],[/stitches?/gi,'sts'],[/stitch/gi,'st']];
  for(const [pattern,replacement] of aliases)text=text.replace(pattern,replacement);
  return text.replace(/\b(?:round|row|rnd|r)\s*#?\d+\s*[:.)-]?/i,'').replace(/\s+/g,' ').trim();
 }
