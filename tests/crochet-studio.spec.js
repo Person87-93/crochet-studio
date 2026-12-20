@@ -98,6 +98,7 @@ test('related design tools share a current-page workspace switcher', async ({ pa
     await expect(switcher.locator('.tool-workspace-link')).toHaveCount(5);
   }
 
+  await page.locator('.nav[data-page="yarn"]').click();
   await page.locator('#yarn .tool-workspace-link[data-go="patterns"]').click();
   await expect(page.locator('#patterns')).toHaveClass(/show/);
   await expect(page.locator('#patterns .tool-workspace-link[aria-current="page"]')).toHaveAttribute('data-go', 'patterns');
