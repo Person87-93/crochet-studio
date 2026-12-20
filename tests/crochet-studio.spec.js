@@ -2128,7 +2128,9 @@ test('crochet pattern engine calculates common stitch notation and flags base-co
       repeat: engine.analyzeRow('(sc, inc) x 3', 6),
       decreases: engine.analyzeRow('2 sc, dec, 2 sc', 6),
       mismatch: engine.analyzeRow('4 sc', 6),
-      unsupported: engine.analyzeRow('make it look nice', 6)
+      unsupported: engine.analyzeRow('make it look nice', 6),
+      increase: engine.analyzeRow('increase around', 6),
+      magicRing: engine.analyzeRow('6 sc in magic ring', 6)
     };
   });
   expect(results.plain).toMatchObject({ supported: true, complete: true, consumed: 6, output: 6 });
@@ -2136,8 +2138,8 @@ test('crochet pattern engine calculates common stitch notation and flags base-co
   expect(results.decreases).toMatchObject({ supported: true, complete: true, consumed: 6, output: 5 });
   expect(results.mismatch).toMatchObject({ supported: true, complete: false, consumed: 4, output: 4 });
   expect(results.unsupported.supported).toBe(false);
-  expect(window.CrochetPatternEngine.analyzeRow('increase around', 6)).toMatchObject({ supported: true, complete: true, consumed: 6, output: 12 });
-  expect(window.CrochetPatternEngine.analyzeRow('6 sc in magic ring', 6)).toMatchObject({ supported: true, complete: true, consumed: 6, output: 6 });
+  expect(results.increase).toMatchObject({ supported: true, complete: true, consumed: 6, output: 12 });
+  expect(results.magicRing).toMatchObject({ supported: true, complete: true, consumed: 6, output: 6 });
 });
 
 test('component stitch plan previews row counts and persists its starting count', async ({ page }) => {
@@ -2157,8 +2159,11 @@ test('component stitch plan previews row counts and persists its starting count'
   await expect(page.locator('#plananalysis')).toContainText('target matches');
   await page.locator('#saveplan').click();
   await page.reload();
+  await page.locator('#mobileNavToggle').click();
   await page.locator('#primaryNavigation [data-page="projects"]').click();
-  await page.locator('[data-open]').filter({ hasText: 'Pattern engine test' }).first().click();
+  const savedProject = page.locator('#library [data-open]').filter({ hasText: 'Pattern engine test' }).first();
+  await expect(savedProject).toBeVisible();
+  await savedProject.click();
   await page.locator('[data-plancomponent]').first().click();
   await expect(page.locator('#planstartcount')).toHaveValue('6');
   await expect(page.locator('[data-plan-text="0"]')).toHaveValue('(sc, inc) x 3');
