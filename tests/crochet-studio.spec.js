@@ -2159,8 +2159,7 @@ test('component stitch plan previews row counts and persists its starting count'
   await expect(page.locator('#plananalysis')).toContainText('target matches');
   await page.locator('#saveplan').click();
   await page.reload();
-  await page.locator('#mobileNavToggle').click();
-  await page.locator('#primaryNavigation [data-page="projects"]').click();
+  await page.locator('.nav[data-page="projects"]').click();
   const savedProject = page.locator('#library [data-open]').filter({ hasText: 'Pattern engine test' }).first();
   await expect(savedProject).toBeVisible();
   await savedProject.click();
